@@ -440,9 +440,15 @@ class ScreensTest {
         // «Completar» marca la lección y cambia a «Completada ✓»
         rule.onNodeWithText("Completar la lección de hoy", substring = true).performScrollTo().performClick()
         waitText("Lección de hoy completada", true)
-        rule.onNodeWithText("Siguiente ›").performScrollTo()
+        val advance = rule.onNodeWithText("Adelantar ›").performScrollTo()
         shot("45_leccion_completada")
         val done = kotlinx.coroutines.runBlocking { app.user.dao.dumpDevotional().any { it.type == "lesson" && it.epochDay == com.biblia.estudio.data.user.today() } }
         org.junit.Assert.assertTrue(done)
+        if (lessonId < kotlinx.coroutines.runBlocking { app.content.lessonCount() }) {
+            advance.performClick()
+            waitText("¿Adelantar la lección?")
+        } else {
+            advance.assertIsNotEnabled()
+        }
     }
 }
