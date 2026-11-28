@@ -31,6 +31,10 @@ permissions:
 
 concurrency: publicar
 
+env:
+  # SHA-256 del certificado del APK público de Códice vivo 1.9.4.
+  CODICE_SIGNER_SHA256: 5c3c6cb3f16d3ccb892ba999317aedc50a03f48d50e38e06b98cf39a3540e752
+
 jobs:
   publicar:
     runs-on: ubuntu-latest
@@ -103,8 +107,21 @@ jobs:
             exit 1
           fi
           if ! keytool -list -keystore keystore/codice-vivo.jks -storepass:env CODICE_STORE_PASSWORD -alias "$CODICE_KEY_ALIAS" >/dev/null; then
-            echo "::error::CODICE_KEY_ALIAS no identifica una entrada del almacén de firma."
-            exit 1
+            matching_alias=$(keytool -J-Duser.language=en -list -v -keystore keystore/codice-vivo.jks \
+              -storepass:env CODICE_STORE_PASSWORD | awk -v expected="$CODICE_SIGNER_SHA256" '
+                /^Alias name: / { alias = substr($0, 13); private_key = 0; leaf = 1 }
+                /^Entry type: PrivateKeyEntry/ { private_key = 1 }
+                /^[[:space:]]*SHA256: / && private_key && leaf {
+                  leaf = 0
+                  gsub(/:/, "", $2)
+                  if (tolower($2) == expected) print alias
+                }
+              ')
+            if [ -z "$matching_alias" ] || [[ "$matching_alias" == *$'\n'* ]]; then
+              echo "::error::CODICE_KEY_ALIAS no existe y no se encontró una clave única con el certificado del APK publicado."
+              exit 1
+            fi
+            export CODICE_KEY_ALIAS="$matching_alias"
           fi
           if ! keytool -certreq -keystore keystore/codice-vivo.jks -alias "$CODICE_KEY_ALIAS" \
               -storepass:env CODICE_STORE_PASSWORD -keypass:env CODICE_KEY_PASSWORD -file /dev/null; then
@@ -126,8 +143,13 @@ jobs:
         run: |
           apk="app/build/outputs/apk/release/codice-vivo-${{ steps.version.outputs.name }}.apk"
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
-          if [ -z "$signer" ] || ! "$signer" verify --print-certs "$apk"; then
+          if [ -z "$signer" ] || ! certs=$("$signer" verify --print-certs "$apk"); then
             echo "::error::No se pudo verificar la firma del APK con apksigner."
+            exit 1
+          fi
+          printf '%s\n' "$certs"
+          if ! grep -Fxq "Signer #1 certificate SHA-256 digest: $CODICE_SIGNER_SHA256" <<< "$certs"; then
+            echo "::error::El certificado del APK no coincide con el de la versión publicada."
             exit 1
           fi
 
