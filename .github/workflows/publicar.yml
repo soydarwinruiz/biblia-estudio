@@ -128,6 +128,12 @@ jobs:
             echo "::error::El almacén y el alias son válidos, pero la entrada debe contener la clave privada y CODICE_KEY_PASSWORD debe corresponder a esa entrada."
             exit 1
           fi
+          selected_digest=$(keytool -exportcert -keystore keystore/codice-vivo.jks -alias "$CODICE_KEY_ALIAS" \
+            -storepass:env CODICE_STORE_PASSWORD | sha256sum | cut -d' ' -f1)
+          if [ "$selected_digest" != "$CODICE_SIGNER_SHA256" ]; then
+            echo "::error::El certificado de la entrada seleccionada no coincide con el del APK publicado."
+            exit 1
+          fi
           chmod +x gradlew
           if ! ./gradlew --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process :app:assembleRelease --console=plain > "$RUNNER_TEMP/codice-build.log" 2>&1; then
             cat "$RUNNER_TEMP/codice-build.log"
@@ -142,14 +148,20 @@ jobs:
       - name: Verificar la firma del APK
         run: |
           apk="app/build/outputs/apk/release/codice-vivo-${{ steps.version.outputs.name }}.apk"
-          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          signer="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          if [ ! -x "$signer" ]; then
+            signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          fi
           if [ -z "$signer" ] || ! certs=$("$signer" verify --print-certs "$apk"); then
             echo "::error::No se pudo verificar la firma del APK con apksigner."
             exit 1
           fi
           printf '%s\n' "$certs"
-          if ! grep -Fxq "Signer #1 certificate SHA-256 digest: $CODICE_SIGNER_SHA256" <<< "$certs"; then
-            echo "::error::El certificado del APK no coincide con el de la versión publicada."
+          digest=$(awk '/^[[:space:]]*Signer #1 .*certificate SHA-256 digest:/ {
+            value = $NF; gsub(/[^[:xdigit:]]/, "", value); print tolower(value); exit
+          }' <<< "$certs")
+          if [ "$digest" != "$CODICE_SIGNER_SHA256" ]; then
+            echo "::error::El certificado del APK no coincide con el de la versión publicada (SHA-256: ${digest:-no detectado})."
             exit 1
           fi
 
