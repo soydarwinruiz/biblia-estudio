@@ -60,9 +60,13 @@ jobs:
           fi
           code=$(grep -oP 'versionCode\s*=\s*\K\d+' app/build.gradle.kts)
           name=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
-          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_NAME" != "publicar/v$name" ]; then
-            echo "::error::La etiqueta de publicación no coincide con la versión $name."
-            exit 1
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            expected="publicar/v$name"
+            retry="${GITHUB_REF_NAME#"$expected-reintento-"}"
+            if [ "$GITHUB_REF_NAME" != "$expected" ] && ! [[ "$GITHUB_REF_NAME" == "$expected-reintento-"* && "$retry" =~ ^[0-9]+$ ]]; then
+              echo "::error::La etiqueta de publicación no coincide con la versión $name."
+              exit 1
+            fi
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "name=$name" >> "$GITHUB_OUTPUT"
@@ -92,12 +96,32 @@ jobs:
           CODICE_KEY_ALIAS: ${{ secrets.CODICE_KEY_ALIAS }}
         run: |
           if [ -z "$CODICE_STORE_PASSWORD" ]; then echo "::error::Falta el secret CODICE_STORE_PASSWORD"; exit 1; fi
+          export CODICE_KEY_PASSWORD="${CODICE_KEY_PASSWORD:-$CODICE_STORE_PASSWORD}"
+          export CODICE_KEY_ALIAS="${CODICE_KEY_ALIAS:-codice}"
+          if ! keytool -certreq -keystore keystore/codice-vivo.jks -alias "$CODICE_KEY_ALIAS" \
+              -storepass:env CODICE_STORE_PASSWORD -keypass:env CODICE_KEY_PASSWORD -file /dev/null; then
+            echo "::error::No se pudo abrir la clave de producción. Revisa el almacén, el alias y las contraseñas en GitHub Actions."
+            exit 1
+          fi
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          if ! ./gradlew --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process :app:assembleRelease --console=plain > "$RUNNER_TEMP/codice-build.log" 2>&1; then
+            cat "$RUNNER_TEMP/codice-build.log"
+            failed_task=$(sed -n "s/^Execution failed for task '\([^']*\)'.*/\1/p" "$RUNNER_TEMP/codice-build.log" | sed -n '1p')
+            echo "::error::Falló Gradle al compilar el APK de producción${failed_task:+ ($failed_task)}."
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/codice-build.log"
           apk="app/build/outputs/apk/release/codice-vivo-${{ steps.version.outputs.name }}.apk"
           test -f "$apk" || { echo "::error::No se generó $apk (¿firma fallida?)"; exit 1; }
-          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$bt/apksigner" verify --print-certs "$apk"
+
+      - name: Verificar la firma del APK
+        run: |
+          apk="app/build/outputs/apk/release/codice-vivo-${{ steps.version.outputs.name }}.apk"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          if [ -z "$signer" ] || ! "$signer" verify --print-certs "$apk"; then
+            echo "::error::No se pudo verificar la firma del APK con apksigner."
+            exit 1
+          fi
 
       - name: Borrar la clave
         if: always()
