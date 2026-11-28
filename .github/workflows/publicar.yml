@@ -98,9 +98,17 @@ jobs:
           if [ -z "$CODICE_STORE_PASSWORD" ]; then echo "::error::Falta el secret CODICE_STORE_PASSWORD"; exit 1; fi
           export CODICE_KEY_PASSWORD="${CODICE_KEY_PASSWORD:-$CODICE_STORE_PASSWORD}"
           export CODICE_KEY_ALIAS="${CODICE_KEY_ALIAS:-codice}"
+          if ! keytool -list -keystore keystore/codice-vivo.jks -storepass:env CODICE_STORE_PASSWORD >/dev/null; then
+            echo "::error::No se pudo abrir el almacén. Comprueba que CODICE_KEYSTORE_BASE64 contiene el JKS correcto y que CODICE_STORE_PASSWORD corresponde a ese archivo."
+            exit 1
+          fi
+          if ! keytool -list -keystore keystore/codice-vivo.jks -storepass:env CODICE_STORE_PASSWORD -alias "$CODICE_KEY_ALIAS" >/dev/null; then
+            echo "::error::CODICE_KEY_ALIAS no identifica una entrada del almacén de firma."
+            exit 1
+          fi
           if ! keytool -certreq -keystore keystore/codice-vivo.jks -alias "$CODICE_KEY_ALIAS" \
               -storepass:env CODICE_STORE_PASSWORD -keypass:env CODICE_KEY_PASSWORD -file /dev/null; then
-            echo "::error::No se pudo abrir la clave de producción. Revisa el almacén, el alias y las contraseñas en GitHub Actions."
+            echo "::error::El almacén y el alias son válidos, pero la entrada debe contener la clave privada y CODICE_KEY_PASSWORD debe corresponder a esa entrada."
             exit 1
           fi
           chmod +x gradlew
