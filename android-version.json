@@ -1,6 +1,6 @@
 {
-  "versionCode": 16,
-  "versionName": "1.9.5",
-  "url": "https://github.com/soydarwinruiz/biblia-estudio/releases/download/v1.9.5/codice-vivo-1.9.5.apk",
-  "notes": "Esta versión mejora las verificaciones de Android. Las pruebas cubren el guardado de la reflexión diaria y el aviso antes de adelantar una lección."
+  "versionCode": 17,
+  "versionName": "1.9.6",
+  "url": "https://github.com/soydarwinruiz/biblia-estudio/releases/download/v1.9.6/codice-vivo-1.9.6.apk",
+  "notes": "Las barras del lector se ocultan y reaparecen sin mover el texto. El selector abre en el libro que estás leyendo y permite ir directamente a un capítulo completo o elegir un versículo."
 }
