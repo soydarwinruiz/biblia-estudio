@@ -4,6 +4,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -32,12 +36,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -50,15 +61,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Velocity
 import androidx.navigation.NavController
 import com.biblia.estudio.app
 import com.biblia.estudio.data.content.*
 import com.biblia.estudio.data.prefs.AppSettings
+import com.biblia.estudio.data.prefs.ReadingPosition
 import com.biblia.estudio.data.user.TagVerse
 import com.biblia.estudio.data.user.TopicVerse
 import com.biblia.estudio.data.user.VerseNote
 import com.biblia.estudio.ui.components.LinkedText
 import com.biblia.estudio.ui.components.RefPreviewDialog
+import com.biblia.estudio.ui.LocalReaderNavigationBarHeight
 import com.biblia.estudio.ui.newStudy
 import com.biblia.estudio.ui.openRef
 import com.biblia.estudio.ui.openRefFromReader
@@ -131,7 +145,7 @@ fun ReaderScreen(nav: NavController, settings: AppSettings, argBook: Int, argCha
     val wordMap = remember(wordHl) { wordHl.groupBy { key(it.book, it.chapter, it.verse) } }
 
     var selection by remember { mutableStateOf(setOf<VKey>()) }
-    var showPicker by remember { mutableStateOf(false) }
+    var pickerPosition by remember { mutableStateOf<ReadingPosition?>(null) }
     var versionMenu by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<String?>(null) }   // notes | note | topic | tag | words
     var previewRef by remember { mutableStateOf<PassageRef?>(null) }
@@ -153,7 +167,7 @@ fun ReaderScreen(nav: NavController, settings: AppSettings, argBook: Int, argCha
     val book = visible?.book ?: startBook
     val chapter = visible?.chapter ?: startChapter
     val bk = c.content.book(book)
-    LaunchedEffect(book, chapter) { c.position = com.biblia.estudio.data.prefs.ReadingPosition(book, chapter); c.settings.setPosition(book, chapter) }
+    LaunchedEffect(book, chapter) { c.position = ReadingPosition(book, chapter); c.settings.setPosition(book, chapter) }
 
     // Cargar el siguiente capítulo al acercarse al final (lectura continua)
     LaunchedEffect(listState, continuous, blocks) {
@@ -220,11 +234,38 @@ fun ReaderScreen(nav: NavController, settings: AppSettings, argBook: Int, argCha
     var barsVisible by barsState
     DisposableEffect(Unit) { onDispose { barsVisible = true } }
     val immersive = settings.immersiveReader
-    val barsScroll = remember(immersive) {
-        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
-            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                if (immersive) { if (available.y < -12f) barsVisible = false else if (available.y > 12f) barsVisible = true }
-                return androidx.compose.ui.geometry.Offset.Zero
+    LaunchedEffect(immersive) { if (!immersive) barsVisible = true }
+    val density = LocalDensity.current
+    val scrollThreshold = with(density) { 24.dp.toPx() }
+    val selecting by rememberUpdatedState(selection.isNotEmpty())
+    val navigationBarHeight = LocalReaderNavigationBarHeight.current
+    var readerBarHeight by remember { mutableStateOf(0.dp) }
+    val barsScroll = remember(immersive, scrollThreshold) {
+        object : NestedScrollConnection {
+            private var travel = 0f
+
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (immersive && !selecting && source == NestedScrollSource.UserInput) {
+                    val delta = available.y
+                    if (delta != 0f) {
+                        val reveal = delta > 0f
+                        travel = when {
+                            reveal == barsVisible -> 0f
+                            (travel > 0f) == reveal -> travel + delta
+                            else -> delta
+                        }
+                        if (abs(travel) >= scrollThreshold) {
+                            barsVisible = reveal
+                            travel = 0f
+                        }
+                    }
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                travel = 0f
+                return Velocity.Zero
             }
         }
     }
@@ -237,12 +278,13 @@ fun ReaderScreen(nav: NavController, settings: AppSettings, argBook: Int, argCha
     Scaffold(
         modifier = Modifier.nestedScroll(barsScroll),
         topBar = {
-          androidx.compose.animation.AnimatedVisibility(barsVisible || selection.isNotEmpty(),
-              enter = androidx.compose.animation.expandVertically(), exit = androidx.compose.animation.shrinkVertically()) {
-          Column {
+          AnimatedVisibility(!immersive || barsVisible || selection.isNotEmpty(),
+              enter = slideInVertically { -it }, exit = slideOutVertically { -it }) {
+          Column(Modifier.onSizeChanged { readerBarHeight = with(density) { it.height.toDp() } }
+              .background(MaterialTheme.colorScheme.surface)) {
             TopAppBar(
                 title = {
-                    Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { showPicker = true }.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { pickerPosition = ReadingPosition(book, chapter) }.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${bk.name} $chapter", maxLines = 1); Icon(Icons.Filled.ArrowDropDown, null)
                     }
                 },
@@ -310,7 +352,9 @@ fun ReaderScreen(nav: NavController, settings: AppSettings, argBook: Int, argCha
           }
         },
         bottomBar = {
+            val navigationSpace = PaddingValues(bottom = if (barsVisible) navigationBarHeight else 0.dp)
             if (selection.isNotEmpty()) SelectionBar(
+                modifier = Modifier.padding(navigationSpace).consumeWindowInsets(navigationSpace),
                 count = selection.size,
                 onColor = { color -> scope.launch {
                     val before = if (color == null) selection.mapNotNull { k -> c.user.dao.highlightAt(k.book, k.chapter, k.verse) } else emptyList()
@@ -361,8 +405,21 @@ fun ReaderScreen(nav: NavController, settings: AppSettings, argBook: Int, argCha
         }
     ) { pad ->
         if (blocks.isEmpty()) { Box(Modifier.padding(pad).fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }; return@Scaffold }
+        val systemInsets = WindowInsets.systemBars.asPaddingValues()
+        val statusTop = systemInsets.calculateTopPadding()
+        val systemBottom = systemInsets.calculateBottomPadding()
+        val layoutDirection = LocalLayoutDirection.current
+        val viewportPadding = if (immersive) PaddingValues(
+            start = pad.calculateStartPadding(layoutDirection),
+            top = statusTop,
+            end = pad.calculateEndPadding(layoutDirection),
+            bottom = if (selection.isNotEmpty()) pad.calculateBottomPadding() else systemBottom,
+        ) else pad
+        // Las barras se deslizan sobre el texto. El espacio de los extremos queda fijo mientras se lee.
+        val topSpace = if (immersive) (readerBarHeight - statusTop).coerceAtLeast(0.dp) else 0.dp
+        val bottomSpace = if (immersive && selection.isEmpty()) (navigationBarHeight - systemBottom).coerceAtLeast(0.dp) else 0.dp
         var dragX by remember { mutableFloatStateOf(0f) }
-        LazyColumn(state = listState, modifier = Modifier.padding(pad).fillMaxSize().pointerInput(Unit) {
+        LazyColumn(state = listState, modifier = Modifier.padding(viewportPadding).fillMaxSize().pointerInput(Unit) {
                 // Pellizcar con dos dedos: cambia el tamaño de letra (sin interferir con el desplazamiento de un dedo)
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
@@ -385,7 +442,7 @@ fun ReaderScreen(nav: NavController, settings: AppSettings, argBook: Int, argCha
                     onDragCancel = { dragX = 0f },
                     onHorizontalDrag = { _, dx -> dragX += dx }
                 )
-            }, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 24.dp)) {
+            }, contentPadding = PaddingValues(start = 18.dp, top = topSpace, end = 18.dp, bottom = 24.dp + bottomSpace)) {
             if (continuous) item {
                 val p = prevOf(blocks.first().book, blocks.first().chapter)
                 if (p != null) TextButton(onClick = { go(p.first, p.second) }, modifier = Modifier.fillMaxWidth()) { Text("↑ ${c.content.book(p.first).name} ${p.second}") }
@@ -455,8 +512,10 @@ fun ReaderScreen(nav: NavController, settings: AppSettings, argBook: Int, argCha
         }
     }
 
-    if (showPicker) BookChapterPicker(c.content.books, book, onDismiss = { showPicker = false }, pickVerse = true) { b, ch, v ->
-        showPicker = false; go(b, ch, v)
+    pickerPosition?.let { position ->
+        BookChapterPicker(c.content.books, position.book, onDismiss = { pickerPosition = null }, pickVerse = true, currentChapter = position.chapter) { b, ch, v ->
+            pickerPosition = null; go(b, ch, v)
+        }
     }
     val first = selVerses.firstOrNull()
     when (sheet) {
@@ -590,9 +649,9 @@ private fun WordHighlightDialog(version: String, v: Verse, existing: List<com.bi
 }
 
 @Composable
-private fun SelectionBar(count: Int, onColor: (Int?) -> Unit, onAction: (String) -> Unit) {
+private fun SelectionBar(count: Int, modifier: Modifier, onColor: (Int?) -> Unit, onAction: (String) -> Unit) {
     var more by remember { mutableStateOf(false) }
-    Surface(tonalElevation = 6.dp, shadowElevation = 6.dp) {
+    Surface(modifier = modifier, tonalElevation = 6.dp, shadowElevation = 6.dp) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("$count", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp, end = 4.dp))
@@ -646,10 +705,14 @@ fun BookChapterPicker(books: List<Book>, current: Int, onDismiss: () -> Unit, on
 
 /** Selector en pasos: libro → capítulo → versículo (si pickVerse). verse = 0 significa capítulo completo. */
 @Composable
-fun BookChapterPicker(books: List<Book>, current: Int, onDismiss: () -> Unit, pickVerse: Boolean, onPick: (Int, Int, Int) -> Unit) {
+fun BookChapterPicker(
+    books: List<Book>, current: Int, onDismiss: () -> Unit, pickVerse: Boolean,
+    currentChapter: Int? = null, onPick: (Int, Int, Int) -> Unit,
+) {
     val c = LocalContext.current.app
-    var selBook by remember { mutableStateOf<Book?>(null) }
+    var selBook by remember { mutableStateOf(books.firstOrNull { currentChapter != null && it.id == current }) }
     var selChapter by remember { mutableIntStateOf(0) }
+    var chooseVerse by remember { mutableStateOf(pickVerse && currentChapter == null) }
     val verseCount by produceState(0, selBook, selChapter) { value = if (selBook != null && selChapter > 0) c.content.verseCount(selBook!!.id, selChapter) else 0 }
     var testament by remember { mutableStateOf(if (current >= 40) "NT" else "AT") }
     AlertDialog(
@@ -662,7 +725,7 @@ fun BookChapterPicker(books: List<Book>, current: Int, onDismiss: () -> Unit, pi
                     Row { FilterChip(testament == "AT", { testament = "AT" }, { Text("Antiguo T.") }); Spacer(Modifier.width(8.dp)); FilterChip(testament == "NT", { testament = "NT" }, { Text("Nuevo T.") }) }
                     LazyVerticalGrid(GridCells.Fixed(3), Modifier.padding(top = 8.dp)) {
                         items(books.filter { it.testament == testament }) { b ->
-                            OutlinedButton(onClick = { selBook = b; if (b.chapters == 1) { if (pickVerse) selChapter = 1 else onPick(b.id, 1, 0) } }, modifier = Modifier.padding(2.dp), contentPadding = PaddingValues(4.dp),
+                            OutlinedButton(onClick = { selBook = b; if (b.chapters == 1) { if (chooseVerse) selChapter = 1 else onPick(b.id, 1, 0) } }, modifier = Modifier.padding(2.dp), contentPadding = PaddingValues(4.dp),
                                 colors = if (b.id == current) ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else ButtonDefaults.outlinedButtonColors()) {
                                 Text(gridName(b.name), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     style = if (b.name.length > 11) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium)
@@ -670,9 +733,18 @@ fun BookChapterPicker(books: List<Book>, current: Int, onDismiss: () -> Unit, pi
                         }
                     }
                 } else if (selChapter == 0) {
-                    LazyVerticalGrid(GridCells.Adaptive(52.dp)) {
+                    if (pickVerse && currentChapter != null) {
+                        if (sb.id == current) TextButton(onClick = { selChapter = currentChapter }) {
+                            Text("Versículos del capítulo $currentChapter")
+                        }
+                        FilterChip(selected = chooseVerse, onClick = { chooseVerse = !chooseVerse },
+                            label = { Text("Elegir versículo") })
+                    }
+                    val firstChapterIndex = if (sb.id == current && currentChapter != null) (currentChapter - 6).coerceAtLeast(0) else 0
+                    LazyVerticalGrid(GridCells.Adaptive(52.dp), state = rememberLazyGridState(initialFirstVisibleItemIndex = firstChapterIndex)) {
                         items((1..sb.chapters).toList()) { ch ->
-                            OutlinedButton(onClick = { if (pickVerse) selChapter = ch else onPick(sb.id, ch, 0) }, modifier = Modifier.padding(2.dp), contentPadding = PaddingValues(0.dp)) { Text("$ch") }
+                            OutlinedButton(onClick = { if (chooseVerse) selChapter = ch else onPick(sb.id, ch, 0) }, modifier = Modifier.padding(2.dp), contentPadding = PaddingValues(0.dp),
+                                colors = if (sb.id == current && ch == currentChapter) ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else ButtonDefaults.outlinedButtonColors()) { Text("$ch") }
                         }
                     }
                 } else {
@@ -687,8 +759,8 @@ fun BookChapterPicker(books: List<Book>, current: Int, onDismiss: () -> Unit, pi
         },
         confirmButton = {
             TextButton(onClick = {
-                when { selChapter > 0 && (selBook?.chapters ?: 0) > 1 -> selChapter = 0; selBook != null -> { selBook = null; selChapter = 0 }; else -> onDismiss() }
-            }) { Text(when { selChapter > 0 && (selBook?.chapters ?: 0) > 1 -> "Capítulos"; selBook != null -> "Libros"; else -> "Cerrar" }) }
+                when { selChapter > 0 && (currentChapter != null || (selBook?.chapters ?: 0) > 1) -> selChapter = 0; selBook != null -> { selBook = null; selChapter = 0 }; else -> onDismiss() }
+            }) { Text(when { selChapter > 0 && (currentChapter != null || (selBook?.chapters ?: 0) > 1) -> "Capítulos"; selBook != null -> "Libros"; else -> "Cerrar" }) }
         }
     )
 }

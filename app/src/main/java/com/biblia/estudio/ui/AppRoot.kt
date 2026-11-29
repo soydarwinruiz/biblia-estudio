@@ -1,5 +1,8 @@
 package com.biblia.estudio.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
@@ -19,8 +22,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -46,6 +55,7 @@ private val tabs = listOf(
 
 /** Visibilidad de las barras (el lector las oculta al leer). */
 val LocalBarsVisible = compositionLocalOf<androidx.compose.runtime.MutableState<Boolean>> { androidx.compose.runtime.mutableStateOf(true) }
+val LocalReaderNavigationBarHeight = compositionLocalOf { 0.dp }
 
 /** Ajustes actuales, accesibles desde cualquier pantalla y siempre al día. */
 val LocalSettings = compositionLocalOf { AppSettings() }
@@ -88,14 +98,19 @@ fun AppRoot(settings: AppSettings, externalRoute: String? = null, onExternalCons
     // Con el teclado abierto se oculta la barra inferior y el contenido se ajusta encima del teclado
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     val imeOpen = androidx.compose.foundation.layout.WindowInsets.isImeVisible
-    val showBar = tabs.any { route.substringBefore("?") == it.route } && barsVisible.value && !imeOpen
+    val tabRoute = route.substringBefore("?")
+    val overlayBar = tabRoute == "reader" && settings.immersiveReader
+    val showBar = tabs.any { tabRoute == it.route } && (!overlayBar || barsVisible.value) && !imeOpen
+    var navigationBarHeight by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
     Scaffold(
         snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
         bottomBar = {
-            if (showBar) NavigationBar {
+            val navigationBar: @Composable () -> Unit = {
+              NavigationBar(Modifier.onSizeChanged { navigationBarHeight = with(density) { it.height.toDp() } }) {
                 tabs.forEach { t ->
                     NavigationBarItem(
-                        selected = route.substringBefore("?") == t.route,
+                        selected = tabRoute == t.route,
                         onClick = {
                             nav.navigate(t.route) {
                                 popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -105,11 +120,19 @@ fun AppRoot(settings: AppSettings, externalRoute: String? = null, onExternalCons
                         icon = { Icon(t.icon, t.label) }, label = { com.biblia.estudio.ui.components.FitText(t.label, androidx.compose.material3.MaterialTheme.typography.labelSmall) }
                     )
                 }
+              }
             }
+            if (overlayBar) {
+                AnimatedVisibility(showBar, enter = slideInVertically { it }, exit = slideOutVertically { it }) { navigationBar() }
+            } else if (showBar) navigationBar()
         }
     ) { pad ->
-        CompositionLocalProvider(LocalSettings provides settings, LocalBarsVisible provides barsVisible) {
-        NavHost(nav, startDestination = "today", modifier = Modifier.padding(bottom = if (showBar) pad.calculateBottomPadding() else androidx.compose.ui.unit.Dp(0f)).imePadding()) {
+        CompositionLocalProvider(
+            LocalSettings provides settings,
+            LocalBarsVisible provides barsVisible,
+            LocalReaderNavigationBarHeight provides if (overlayBar && !imeOpen) navigationBarHeight else 0.dp,
+        ) {
+        NavHost(nav, startDestination = "today", modifier = Modifier.padding(bottom = if (showBar && !overlayBar) pad.calculateBottomPadding() else 0.dp).imePadding()) {
             composable("today") { TodayScreen(nav, LocalSettings.current) }
             composable(
                 "reader?b={b}&c={c}&v={v}&ve={ve}&from={from}",

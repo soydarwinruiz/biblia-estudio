@@ -165,15 +165,43 @@ class ScreensTest {
         rule.onNodeWithText("Biblia").performClick()
         waitText("El Verbo hecho carne")
         rule.onAllNodesWithText("Juan 1", useUnmergedTree = true).onLast().performClick()
+        rule.onNodeWithText("2").performClick()
+        waitText("Juan 2")
+        rule.onAllNodesWithText("Juan 2", useUnmergedTree = true).onLast().performClick()
+        rule.onNodeWithText("Versículos del capítulo 2").performClick()
+        waitText("Juan 2 · versículo")
+        rule.onNodeWithText("Ir al capítulo completo").performClick()
+        rule.onAllNodesWithText("Juan 2", useUnmergedTree = true).onLast().performClick()
+        rule.onNodeWithText("Libros").performClick()
         waitText("Elegir libro")
-        rule.onNodeWithText("Nuevo T.").performClick()
         rule.onNodeWithText("Romanos").performClick()
+        rule.onNodeWithText("Elegir versículo").performClick()
         rule.onNodeWithText("8").performClick()
         waitText("Ir al capítulo completo")
         shot("17_selector_versiculo")
         rule.onNodeWithText("28").performClick()
         waitText("a los que aman a Dios", true)
         shot("18_romanos_8_28")
+    }
+
+    @Test fun immersiveBarsKeepTheReadingViewport() {
+        start()
+        reset()
+        kotlinx.coroutines.runBlocking { rule.activity.app.settings.update { it.copy(immersiveReader = true) } }
+        rule.onNodeWithText("Biblia").performClick()
+        waitText("El Verbo hecho carne")
+        val reader = rule.onNode(hasScrollAction())
+        val viewport = reader.getUnclippedBoundsInRoot()
+
+        reader.performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.3f) }
+        rule.onNodeWithContentDescription("Buscar").assertDoesNotExist()
+        rule.onNodeWithText("Biblia").assertDoesNotExist()
+        org.junit.Assert.assertEquals(viewport, reader.getUnclippedBoundsInRoot())
+
+        reader.performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.7f) }
+        rule.onNodeWithContentDescription("Buscar").assertIsDisplayed()
+        rule.onNodeWithText("Biblia").assertIsDisplayed()
+        org.junit.Assert.assertEquals(viewport, reader.getUnclippedBoundsInRoot())
     }
 
     @Test fun dictionaryWordsAndContinuous() {
@@ -354,6 +382,7 @@ class ScreensTest {
         // 3) Deshacer: quitar un marcador desde Temas › Marcadores y deshacerlo
         rule.onNodeWithText("Temas").performClick()
         rule.onNodeWithText("Marcadores").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Quitar marcador").fetchSemanticsNodes().isNotEmpty() }
         // El aviso dura unos segundos: se controla el reloj para que no desaparezca antes de comprobarlo
         rule.mainClock.autoAdvance = false
         rule.onNodeWithContentDescription("Quitar marcador").performClick()
