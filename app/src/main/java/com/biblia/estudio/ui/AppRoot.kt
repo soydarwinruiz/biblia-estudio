@@ -1,8 +1,9 @@
 package com.biblia.estudio.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
@@ -56,6 +57,7 @@ private val tabs = listOf(
 /** Visibilidad de las barras (el lector las oculta al leer). */
 val LocalBarsVisible = compositionLocalOf<androidx.compose.runtime.MutableState<Boolean>> { androidx.compose.runtime.mutableStateOf(true) }
 val LocalReaderNavigationBarHeight = compositionLocalOf { 0.dp }
+internal const val ReaderBarsFadeMillis = 200
 
 /** Ajustes actuales, accesibles desde cualquier pantalla y siempre al día. */
 val LocalSettings = compositionLocalOf { AppSettings() }
@@ -123,7 +125,7 @@ fun AppRoot(settings: AppSettings, externalRoute: String? = null, onExternalCons
               }
             }
             if (overlayBar) {
-                AnimatedVisibility(showBar, enter = slideInVertically { it }, exit = slideOutVertically { it }) { navigationBar() }
+                AnimatedVisibility(showBar, enter = fadeIn(tween(ReaderBarsFadeMillis)), exit = fadeOut(tween(ReaderBarsFadeMillis))) { navigationBar() }
             } else if (showBar) navigationBar()
         }
     ) { pad ->

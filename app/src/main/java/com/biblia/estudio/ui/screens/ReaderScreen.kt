@@ -5,8 +5,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,6 +74,7 @@ import com.biblia.estudio.data.user.VerseNote
 import com.biblia.estudio.ui.components.LinkedText
 import com.biblia.estudio.ui.components.RefPreviewDialog
 import com.biblia.estudio.ui.LocalReaderNavigationBarHeight
+import com.biblia.estudio.ui.ReaderBarsFadeMillis
 import com.biblia.estudio.ui.newStudy
 import com.biblia.estudio.ui.openRef
 import com.biblia.estudio.ui.openRefFromReader
@@ -279,7 +281,7 @@ fun ReaderScreen(nav: NavController, settings: AppSettings, argBook: Int, argCha
         modifier = Modifier.nestedScroll(barsScroll),
         topBar = {
           AnimatedVisibility(!immersive || barsVisible || selection.isNotEmpty(),
-              enter = slideInVertically { -it }, exit = slideOutVertically { -it }) {
+              enter = fadeIn(tween(ReaderBarsFadeMillis)), exit = fadeOut(tween(ReaderBarsFadeMillis))) {
           Column(Modifier.onSizeChanged { readerBarHeight = with(density) { it.height.toDp() } }
               .background(MaterialTheme.colorScheme.surface)) {
             TopAppBar(
@@ -415,7 +417,7 @@ fun ReaderScreen(nav: NavController, settings: AppSettings, argBook: Int, argCha
             end = pad.calculateEndPadding(layoutDirection),
             bottom = if (selection.isNotEmpty()) pad.calculateBottomPadding() else systemBottom,
         ) else pad
-        // Las barras se deslizan sobre el texto. El espacio de los extremos queda fijo mientras se lee.
+        // Las barras se funden sobre el texto. El espacio de los extremos queda fijo mientras se lee.
         val topSpace = if (immersive) (readerBarHeight - statusTop).coerceAtLeast(0.dp) else 0.dp
         val bottomSpace = if (immersive && selection.isEmpty()) (navigationBarHeight - systemBottom).coerceAtLeast(0.dp) else 0.dp
         var dragX by remember { mutableFloatStateOf(0f) }
@@ -712,20 +714,27 @@ fun BookChapterPicker(
     val c = LocalContext.current.app
     var selBook by remember { mutableStateOf(books.firstOrNull { currentChapter != null && it.id == current }) }
     var selChapter by remember { mutableIntStateOf(0) }
-    var chooseVerse by remember { mutableStateOf(pickVerse && currentChapter == null) }
-    val verseCount by produceState(0, selBook, selChapter) { value = if (selBook != null && selChapter > 0) c.content.verseCount(selBook!!.id, selChapter) else 0 }
     var testament by remember { mutableStateOf(if (current >= 40) "NT" else "AT") }
+    val selectedBook = selBook
+    val firstChapterIndex = if (selectedBook?.id == current && currentChapter != null) (currentChapter - 6).coerceAtLeast(0) else 0
+    val chapterGridState = key(selectedBook?.id) { rememberLazyGridState(initialFirstVisibleItemIndex = firstChapterIndex) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(when { selBook == null -> "Elegir libro"; selChapter > 0 -> "${selBook!!.name} $selChapter · versículo"; else -> selBook!!.name }) },
+        title = {
+            Text(when {
+                selectedBook == null -> "Elegir libro"
+                selChapter > 0 -> "${selectedBook.name} $selChapter · Versículos"
+                else -> "${selectedBook.name} · Capítulos"
+            })
+        },
         text = {
             Column(Modifier.heightIn(max = 480.dp)) {
-                val sb = selBook
+                val sb = selectedBook
                 if (sb == null) {
                     Row { FilterChip(testament == "AT", { testament = "AT" }, { Text("Antiguo T.") }); Spacer(Modifier.width(8.dp)); FilterChip(testament == "NT", { testament = "NT" }, { Text("Nuevo T.") }) }
                     LazyVerticalGrid(GridCells.Fixed(3), Modifier.padding(top = 8.dp)) {
                         items(books.filter { it.testament == testament }) { b ->
-                            OutlinedButton(onClick = { selBook = b; if (b.chapters == 1) { if (chooseVerse) selChapter = 1 else onPick(b.id, 1, 0) } }, modifier = Modifier.padding(2.dp), contentPadding = PaddingValues(4.dp),
+                            OutlinedButton(onClick = { selBook = b; if (b.chapters == 1) { if (pickVerse) selChapter = 1 else onPick(b.id, 1, 0) } }, modifier = Modifier.padding(2.dp), contentPadding = PaddingValues(4.dp),
                                 colors = if (b.id == current) ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else ButtonDefaults.outlinedButtonColors()) {
                                 Text(gridName(b.name), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     style = if (b.name.length > 11) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium)
@@ -733,21 +742,19 @@ fun BookChapterPicker(
                         }
                     }
                 } else if (selChapter == 0) {
-                    if (pickVerse && currentChapter != null) {
-                        if (sb.id == current) TextButton(onClick = { selChapter = currentChapter }) {
-                            Text("Versículos del capítulo $currentChapter")
-                        }
-                        FilterChip(selected = chooseVerse, onClick = { chooseVerse = !chooseVerse },
-                            label = { Text("Elegir versículo") })
-                    }
-                    val firstChapterIndex = if (sb.id == current && currentChapter != null) (currentChapter - 6).coerceAtLeast(0) else 0
-                    LazyVerticalGrid(GridCells.Adaptive(52.dp), state = rememberLazyGridState(initialFirstVisibleItemIndex = firstChapterIndex)) {
+                    if (pickVerse) Text(
+                        "Toca un capítulo para ver sus versículos.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    LazyVerticalGrid(GridCells.Adaptive(52.dp), state = chapterGridState) {
                         items((1..sb.chapters).toList()) { ch ->
-                            OutlinedButton(onClick = { if (chooseVerse) selChapter = ch else onPick(sb.id, ch, 0) }, modifier = Modifier.padding(2.dp), contentPadding = PaddingValues(0.dp),
+                            OutlinedButton(onClick = { if (pickVerse) selChapter = ch else onPick(sb.id, ch, 0) }, modifier = Modifier.padding(2.dp), contentPadding = PaddingValues(0.dp),
                                 colors = if (sb.id == current && ch == currentChapter) ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else ButtonDefaults.outlinedButtonColors()) { Text("$ch") }
                         }
                     }
                 } else {
+                    val verseCount by produceState(0, sb.id, selChapter) { value = c.content.verseCount(sb.id, selChapter) }
                     TextButton(onClick = { onPick(sb.id, selChapter, 0) }) { Text("Ir al capítulo completo") }
                     LazyVerticalGrid(GridCells.Adaptive(52.dp)) {
                         items((1..verseCount).toList()) { v ->
@@ -758,9 +765,11 @@ fun BookChapterPicker(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                when { selChapter > 0 && (currentChapter != null || (selBook?.chapters ?: 0) > 1) -> selChapter = 0; selBook != null -> { selBook = null; selChapter = 0 }; else -> onDismiss() }
-            }) { Text(when { selChapter > 0 && (currentChapter != null || (selBook?.chapters ?: 0) > 1) -> "Capítulos"; selBook != null -> "Libros"; else -> "Cerrar" }) }
+            when {
+                selChapter > 0 -> TextButton(onClick = { selChapter = 0 }) { Text("Volver a capítulos") }
+                selectedBook != null -> TextButton(onClick = { selBook = null }) { Text("Cambiar de libro") }
+                else -> TextButton(onClick = onDismiss) { Text("Cerrar") }
+            }
         }
     )
 }
