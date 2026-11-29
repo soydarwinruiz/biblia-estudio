@@ -1,6 +1,6 @@
 {
-  "versionCode": 17,
-  "versionName": "1.9.6",
-  "url": "https://github.com/soydarwinruiz/biblia-estudio/releases/download/v1.9.6/codice-vivo-1.9.6.apk",
-  "notes": "Las barras del lector se ocultan y reaparecen sin mover el texto. El selector abre en el libro que estás leyendo y permite ir directamente a un capítulo completo o elegir un versículo."
+  "versionCode": 18,
+  "versionName": "1.9.7",
+  "url": "https://github.com/soydarwinruiz/biblia-estudio/releases/download/v1.9.7/codice-vivo-1.9.7.apk",
+  "notes": "El selector distingue capítulos y versículos. Al tocar un capítulo, puedes elegir un versículo, abrir el capítulo completo o volver a los capítulos del mismo libro. Las barras del lector aparecen y desaparecen con un fundido suave sin mover el texto."
 }
