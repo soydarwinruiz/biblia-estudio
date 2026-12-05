@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
@@ -286,8 +287,12 @@ fun ReaderScreen(nav: NavController, settings: AppSettings, argBook: Int, argCha
               .background(MaterialTheme.colorScheme.surface)) {
             TopAppBar(
                 title = {
-                    Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { pickerPosition = ReadingPosition(book, chapter) }.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${bk.name} $chapter", maxLines = 1); Icon(Icons.Filled.ArrowDropDown, null)
+                    BoxWithConstraints {
+                        val showArrow = maxWidth >= 104.dp
+                        Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { pickerPosition = ReadingPosition(book, chapter) }.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ReaderLocationTitle(bk, chapter, Modifier.weight(1f, fill = false))
+                            if (showArrow) Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(18.dp))
+                        }
                     }
                 },
                 actions = {
@@ -539,6 +544,26 @@ fun ReaderScreen(nav: NavController, settings: AppSettings, argBook: Int, argCha
     }
     if (textMenu) TextSettingsSheet(settings, onDismiss = { textMenu = false })
     previewRef?.let { r -> RefPreviewDialog(r, onDismiss = { previewRef = null }, onOpen = { sheet = null; selection = emptySet(); nav.openRefFromReader(it, "${bk.name} $chapter") }) }
+}
+
+@Composable
+private fun ReaderLocationTitle(book: Book, chapter: Int, modifier: Modifier) {
+    val style = LocalTextStyle.current.copy(color = LocalContentColor.current)
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val full = "${book.name} $chapter"
+        val short = "${gridName(book.name)} $chapter"
+        val abbreviation = "${book.abbr} $chapter"
+        fun scaled(scale: Float) = style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale)
+        val overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        val options = listOf(full to style, short to style, short to scaled(0.8f)) +
+            listOf(0.8f, 0.65f, 0.55f, 0.5f).map { abbreviation to scaled(it) }
+        val available = androidx.compose.ui.unit.Constraints(maxWidth = (constraints.maxWidth - 8).coerceAtLeast(0))
+        val (title, titleStyle) = options.firstOrNull { (label, candidateStyle) ->
+            !measurer.measure(label, candidateStyle, overflow = overflow, maxLines = 1, softWrap = false, constraints = available).hasVisualOverflow
+        } ?: options.last()
+        androidx.compose.foundation.text.BasicText(title, style = titleStyle, maxLines = 1, softWrap = false, overflow = overflow)
+    }
 }
 
 /** Nombre para la cuadrícula de libros: los muy largos se abrevian para que no se corten («1 Tesalonicenses» → «1 Tesal.»). */

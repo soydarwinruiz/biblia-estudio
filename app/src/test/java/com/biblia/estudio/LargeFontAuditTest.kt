@@ -1,9 +1,14 @@
 package com.biblia.estudio
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -83,5 +88,23 @@ class LargeFontAuditTest {
         rule.onNodeWithContentDescription("Buscar").performClick(); rule.onNode(hasSetTextAction()).performTextInput("gracia")
         rule.waitUntil(60_000) { rule.onAllNodesWithText("resultado", substring = true).fetchSemanticsNodes().isNotEmpty() }; shot("31_busqueda")
         s.close()
+
+        val locations = listOf("1 Tesalonicenses" to 1, "2 Tesalonicenses" to 2, "Deuteronomio" to 34, "Salmos" to 119)
+        for ((name, chapter) in locations) {
+            val book = app.content.books.first { it.name == name }
+            val uri = Uri.parse("codicevivo://ref?b=${book.id}&c=$chapter")
+            val intent = Intent(Intent.ACTION_VIEW, uri, ApplicationProvider.getApplicationContext(), MainActivity::class.java)
+            ActivityScenario.launch<MainActivity>(intent).use {
+                val labels = hasText("$name $chapter") or hasText("${name.replace("Tesalonicenses", "Tesal.")} $chapter") or hasText("${book.abbr} $chapter")
+                val title = labels and hasAnyAncestor(hasClickAction())
+                rule.waitUntil(10_000) { rule.onAllNodes(title, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+                val layout = mutableListOf<TextLayoutResult>()
+                rule.onNode(title, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+                val rendered = layout.single()
+                val label = rendered.layoutInput.text
+                org.junit.Assert.assertFalse("Encabezado con puntos suspensivos: $label", rendered.isLineEllipsized(0))
+                org.junit.Assert.assertEquals("Encabezado cortado: $label", label.length, rendered.getLineEnd(0, visibleEnd = true))
+            }
+        }
     }
 }
