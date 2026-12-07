@@ -1,6 +1,6 @@
 {
-  "versionCode": 19,
-  "versionName": "1.9.8",
-  "url": "https://github.com/soydarwinruiz/biblia-estudio/releases/download/v1.9.8/codice-vivo-1.9.8.apk",
-  "notes": "El encabezado del lector adapta los nombres largos al espacio disponible. Si hace falta, muestra una abreviatura junto al capítulo, como 1 Ts 1 o 2 Ts 2."
+  "versionCode": 20,
+  "versionName": "1.9.9",
+  "url": "https://github.com/soydarwinruiz/biblia-estudio/releases/download/v1.9.9/codice-vivo-1.9.9.apk",
+  "notes": "La Agenda del Diario envía avisos desde Códice vivo al guardar una actividad. Puedes elegir avisos como un día o una hora antes sin añadir la actividad al calendario del teléfono."
 }
