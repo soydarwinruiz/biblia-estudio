@@ -323,6 +323,8 @@ class ScreensTest {
         rule.onNodeWithText("🍞 Ayuno").performClick()
         rule.onNode(hasSetTextAction() and hasText("Nombre de la actividad")).performTextInput("Ayuno congregacional")
         rule.onNode(hasSetTextAction() and hasText("Lugar")).performTextInput("Templo central")
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Notificación de Códice vivo"))
+        rule.onNodeWithText("1 hora antes").assertIsSelected()
         shot("30_actividad_nueva")
         rule.onNodeWithText("Guardar").performClick()
         waitText("Ayuno congregacional")
@@ -336,6 +338,21 @@ class ScreensTest {
             val am = rule.activity.getSystemService(android.app.AlarmManager::class.java)
             val next = org.robolectric.Shadows.shadowOf(am).scheduledAlarms.map { it.triggerAtTime }
             org.junit.Assert.assertTrue("aviso programado: $next", next.any { it == ev.eventAt - 3_600_000L })
+
+            val context = rule.activity.applicationContext
+            val edited = ev.copy(eventAt = System.currentTimeMillis() + 172_800_000L, reminderMinutes = 1440)
+            rule.activity.app.user.dao.upsertJournal(edited)
+            com.biblia.estudio.work.EventReminders.schedule(context, edited)
+            val updatedAlarms = org.robolectric.Shadows.shadowOf(am).scheduledAlarms.map { it.triggerAtTime }
+            org.junit.Assert.assertTrue(updatedAlarms.contains(edited.eventAt - 86_400_000L))
+            org.junit.Assert.assertFalse(updatedAlarms.contains(ev.eventAt - 3_600_000L))
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                org.robolectric.Shadows.shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+            com.biblia.estudio.work.EventReminders.show(context, edited.id, edited.eventAt)
+            val notifications = context.getSystemService(android.app.NotificationManager::class.java).activeNotifications
+            org.junit.Assert.assertTrue(notifications.any { it.notification.channelId == com.biblia.estudio.work.Notifications.CHANNEL_EVENTS &&
+                it.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE) == "Ayuno: Ayuno congregacional" })
         }
         // La actividad aparece en «Hoy»
         rule.onAllNodesWithText("Hoy").filter(hasClickAction()).onFirst().performClick()

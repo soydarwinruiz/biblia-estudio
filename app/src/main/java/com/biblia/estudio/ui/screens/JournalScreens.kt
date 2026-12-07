@@ -1,5 +1,13 @@
 package com.biblia.estudio.ui.screens
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import com.biblia.estudio.ui.components.SectionTopBar
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.biblia.estudio.app
 import com.biblia.estudio.data.content.PassageRef
 import com.biblia.estudio.data.user.JournalEntry
@@ -30,6 +39,8 @@ import com.biblia.estudio.domain.Recurrence
 import com.biblia.estudio.ui.components.BackTopBar
 import com.biblia.estudio.ui.components.EmptyState
 import com.biblia.estudio.ui.openRef
+import com.biblia.estudio.work.EventReminders
+import com.biblia.estudio.work.Notifications
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -204,6 +215,17 @@ fun JournalEditScreen(nav: NavController, id: Long, kind: String, ref: PassageRe
     var confirmDelete by remember { mutableStateOf(false) }
     val k = e?.kind ?: kind
     val isPrayer = k == "prayer"; val isEvent = k == "event"
+    var canNotify by remember { mutableStateOf(EventReminders.canNotify(ctx)) }
+    var canScheduleExact by remember { mutableStateOf(Notifications.canScheduleExact(ctx)) }
+    var requestedNotifications by rememberSaveable { mutableStateOf(false) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        canNotify = EventReminders.canNotify(ctx)
+    }
+    LifecycleResumeEffect(ctx) {
+        canNotify = EventReminders.canNotify(ctx)
+        canScheduleExact = Notifications.canScheduleExact(ctx)
+        onPauseOrDispose { }
+    }
     val verseText by produceState("", e?.book, e?.chapter, e?.verse) {
         val x = e; value = if (x != null && x.book > 0 && x.verse > 0) c.content.verseText(c.settings.current().version, x.book, x.chapter, x.verse) else ""
     }
@@ -218,8 +240,22 @@ fun JournalEditScreen(nav: NavController, id: Long, kind: String, ref: PassageRe
             eventType = eventType, eventAt = eventAt, place = place.trim(), reminderMinutes = reminder,
             repeatRule = repeatRule, repeatUntil = if (repeatRule.isBlank()) 0 else repeatUntil)
         val newId = c.user.dao.upsertJournal(saved)
-        if (isEvent) runCatching { com.biblia.estudio.work.EventReminders.schedule(ctx.applicationContext, saved.copy(id = if (base.id > 0) base.id else newId)) }
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { nav.popBackStack() }
+        var message: String? = null
+        if (isEvent) {
+            val scheduled = runCatching { EventReminders.schedule(ctx.applicationContext, saved.copy(id = if (base.id > 0) base.id else newId)) }
+            if (reminder >= 0) {
+                message = when {
+                    scheduled.isFailure -> "Se guardó la actividad, pero no se pudo programar el aviso."
+                    EventReminders.nextReminder(saved) == null -> "Se guardó la actividad. La hora del aviso ya pasó."
+                    !EventReminders.canNotify(ctx) -> "Se guardó la actividad. Activa las notificaciones para recibir el aviso."
+                    else -> null
+                }
+            }
+        }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+            message?.let { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() }
+            nav.popBackStack()
+        }
     }
     androidx.activity.compose.BackHandler { save() }
     Scaffold(topBar = {
@@ -264,15 +300,32 @@ fun JournalEditScreen(nav: NavController, id: Long, kind: String, ref: PassageRe
                     TextButton(onClick = { pickUntil = true }) { Text(if (repeatUntil > 0) shortDayFmt.format(Date(repeatUntil)) else "sin fecha de fin") }
                     if (repeatUntil > 0) TextButton(onClick = { repeatUntil = 0 }) { Text("Quitar") }
                 }
-                Text("Aviso", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp))
+                Text("Notificación de Códice vivo", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp))
                 FlowRow(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     REMINDER_OPTIONS.forEach { (m, label) -> FilterChip(reminder == m, { reminder = m }, { Text(label) }) }
                 }
+                if (reminder >= 0) {
+                    Text("El aviso se programa al guardar la actividad.", style = MaterialTheme.typography.bodySmall)
+                    if (!canNotify) {
+                        TextButton(onClick = {
+                            if (Build.VERSION.SDK_INT >= 33 && !Notifications.canNotify(ctx) && !requestedNotifications) {
+                                requestedNotifications = true
+                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                ctx.startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                                    .putExtra(Settings.EXTRA_CHANNEL_ID, Notifications.CHANNEL_EVENTS))
+                            }
+                        }) { Text("Activar notificaciones de la Agenda") }
+                    } else if (Build.VERSION.SDK_INT >= 31 && !canScheduleExact) {
+                        Text("Android puede retrasar el aviso si la hora exacta está desactivada.", style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = {
+                            ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}")))
+                        }) { Text("Permitir hora exacta") }
+                    }
+                }
                 OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 120.dp).padding(top = 8.dp),
                     label = { Text("Notas (opcional)") }, placeholder = { Text("Qué llevar, horario, responsables, motivo de oración…") })
-                OutlinedButton(onClick = {
-                    addToPhoneCalendar(ctx, title.ifBlank { eventType }, eventType, eventAt, place, text, repeatRule, repeatUntil)
-                }, modifier = Modifier.padding(top = 12.dp)) { Icon(Icons.Filled.EventAvailable, null); Text("  Añadir al calendario del teléfono") }
             } else {
                 OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(if (isPrayer) "Por qué o por quién oras" else "Título (opcional)") })
@@ -330,18 +383,4 @@ fun JournalEditScreen(nav: NavController, id: Long, kind: String, ref: PassageRe
             }
         }) { Text("Eliminar") } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } })
-}
-
-/** Abre la app de calendario del teléfono con la actividad lista para guardar (sin pedir permisos). */
-fun addToPhoneCalendar(ctx: android.content.Context, title: String, type: String, at: Long, place: String, notes: String, rule: String, until: Long) {
-    val i = android.content.Intent(android.content.Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI)
-        .putExtra(android.provider.CalendarContract.Events.TITLE, title)
-        .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, at)
-        .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, at + 3_600_000L)
-        .putExtra(android.provider.CalendarContract.Events.EVENT_LOCATION, place)
-        .putExtra(android.provider.CalendarContract.Events.DESCRIPTION, listOf(type, notes).filter { it.isNotBlank() }.joinToString("\n"))
-    Recurrence.rrule(rule, at, until)?.let { i.putExtra(android.provider.CalendarContract.Events.RRULE, it) }
-    try { ctx.startActivity(i) } catch (e: Exception) {
-        android.widget.Toast.makeText(ctx, "No hay una app de calendario instalada", android.widget.Toast.LENGTH_LONG).show()
-    }
 }

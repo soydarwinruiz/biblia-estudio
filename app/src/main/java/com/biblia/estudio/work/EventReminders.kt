@@ -40,13 +40,27 @@ object EventReminders {
 
     fun triggerAt(e: JournalEntry, now: Long = System.currentTimeMillis()): Long? = nextReminder(e, now)?.first
 
+    fun canNotify(context: Context): Boolean {
+        val manager = context.getSystemService(android.app.NotificationManager::class.java)
+        return Notifications.canNotify(context) && manager.areNotificationsEnabled() &&
+            manager.getNotificationChannel(Notifications.CHANNEL_EVENTS)?.importance != android.app.NotificationManager.IMPORTANCE_NONE
+    }
+
     fun schedule(context: Context, e: JournalEntry) {
         val am = context.getSystemService(AlarmManager::class.java)
         val next = nextReminder(e) ?: run { am.cancel(pending(context, e.id)); return }
         val (at, occurrence) = next
         val pi = pending(context, e.id, occurrence)
         val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
-        if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        if (exact) {
+            try {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                return
+            } catch (_: SecurityException) {
+                // El permiso puede cambiar entre la consulta y el registro de la alarma.
+            }
+        }
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
     }
 
     fun cancel(context: Context, id: Long) = context.getSystemService(AlarmManager::class.java).cancel(pending(context, id))
@@ -60,9 +74,9 @@ object EventReminders {
     /** Muestra el aviso de la repetición [occurrence] (0 = la fecha original) y programa el siguiente. */
     suspend fun show(context: Context, id: Long, occurrence: Long = 0) {
         val e = context.app.user.dao.journalEntry(id) ?: return
-        if (e.kind != "event") return
+        if (e.kind != "event" || e.reminderMinutes < 0) return
         schedule(context, e)   // siguiente repetición, si la hay
-        if (!Notifications.canNotify(context)) return
+        if (!canNotify(context)) return
         val whenTxt = SimpleDateFormat("EEEE d 'de' MMMM, HH:mm", Locale("es")).format(Date(if (occurrence > 0) occurrence else e.eventAt))
         val title = "${e.eventType.ifBlank { "Actividad" }}: ${e.title.ifBlank { e.eventType }}"
         val body = listOfNotNull(whenTxt.replaceFirstChar { it.uppercase() }, e.place.takeIf { it.isNotBlank() }?.let { "📍 $it" }, e.text.takeIf { it.isNotBlank() }).joinToString("\n")

@@ -68,7 +68,7 @@ class LargeFontAuditTest {
 
         tab("Diario"); wait("Vigilia de jóvenes con oración"); shot("17_diario_agenda")
         rule.onAllNodesWithText("Vigilia de jóvenes con oración").onFirst().performClick(); wait("Tipo de actividad"); shot("18_actividad")
-        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Añadir al calendario del teléfono", substring = true)); shot("19_actividad_abajo"); back(s)
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Notificación de Códice vivo")); shot("19_actividad_abajo"); back(s)
         wait("Agenda"); rule.onNodeWithText("Oración").performClick(); shot("20_diario_oracion")
 
         tab("Temas"); wait("Memorizar", true); shot("21_temas")
