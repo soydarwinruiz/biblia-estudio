@@ -257,8 +257,8 @@ fun ReaderScreen(nav: NavController, settings: AppSettings, argBook: Int, argCha
                             (travel > 0f) == reveal -> travel + delta
                             else -> delta
                         }
-                        if (abs(travel) >= scrollThreshold) {
-                            barsVisible = reveal
+                        if (!reveal && abs(travel) >= scrollThreshold) {
+                            barsVisible = false
                             travel = 0f
                         }
                     }
@@ -266,7 +266,8 @@ fun ReaderScreen(nav: NavController, settings: AppSettings, argBook: Int, argCha
                 return Offset.Zero
             }
 
-            override suspend fun onPreFling(available: Velocity): Velocity {
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                if (immersive && !selecting && travel >= scrollThreshold) barsVisible = true
                 travel = 0f
                 return Velocity.Zero
             }

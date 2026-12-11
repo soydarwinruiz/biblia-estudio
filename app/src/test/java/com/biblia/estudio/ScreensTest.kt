@@ -200,7 +200,13 @@ class ScreensTest {
         rule.onNodeWithText("Biblia").assertDoesNotExist()
         org.junit.Assert.assertEquals(viewport, reader.getUnclippedBoundsInRoot())
 
-        reader.performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.7f) }
+        reader.performTouchInput {
+            down(center)
+            moveBy(androidx.compose.ui.geometry.Offset(0f, height * 0.1f))
+            moveBy(androidx.compose.ui.geometry.Offset(0f, height * 0.1f))
+        }
+        rule.onNodeWithContentDescription("Buscar").assertDoesNotExist()
+        reader.performTouchInput { up() }
         rule.onNodeWithContentDescription("Buscar").assertIsDisplayed()
         rule.onNodeWithText("Biblia").assertIsDisplayed()
         org.junit.Assert.assertEquals(viewport, reader.getUnclippedBoundsInRoot())
@@ -325,6 +331,7 @@ class ScreensTest {
         rule.onNode(hasSetTextAction() and hasText("Lugar")).performTextInput("Templo central")
         rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Notificación de Códice vivo"))
         rule.onNodeWithText("1 hora antes").assertIsSelected()
+        rule.onNodeWithText("Próximo aviso:", substring = true).assertExists()
         shot("30_actividad_nueva")
         rule.onNodeWithText("Guardar").performClick()
         waitText("Ayuno congregacional")

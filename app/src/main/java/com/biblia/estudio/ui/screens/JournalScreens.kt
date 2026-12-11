@@ -305,8 +305,12 @@ fun JournalEditScreen(nav: NavController, id: Long, kind: String, ref: PassageRe
                     REMINDER_OPTIONS.forEach { (m, label) -> FilterChip(reminder == m, { reminder = m }, { Text(label) }) }
                 }
                 if (reminder >= 0) {
-                    Text("El aviso se programa al guardar la actividad.", style = MaterialTheme.typography.bodySmall)
-                    if (!canNotify) {
+                    val draft = e.copy(eventAt = eventAt, reminderMinutes = reminder, repeatRule = repeatRule, repeatUntil = repeatUntil)
+                    val reminderAt = EventReminders.triggerAt(draft)
+                    val preview = if (reminderAt == null) "La hora del aviso ya pasó. Elige otra anticipación o cambia la fecha de la actividad."
+                        else "Próximo aviso: ${dayFmt.format(Date(reminderAt))} a las ${timeFmt.format(Date(reminderAt))}. Se programa al guardar."
+                    Text(preview, style = MaterialTheme.typography.bodySmall)
+                    if (reminderAt != null && !canNotify) {
                         TextButton(onClick = {
                             if (Build.VERSION.SDK_INT >= 33 && !Notifications.canNotify(ctx) && !requestedNotifications) {
                                 requestedNotifications = true
@@ -317,7 +321,7 @@ fun JournalEditScreen(nav: NavController, id: Long, kind: String, ref: PassageRe
                                     .putExtra(Settings.EXTRA_CHANNEL_ID, Notifications.CHANNEL_EVENTS))
                             }
                         }) { Text("Activar notificaciones de la Agenda") }
-                    } else if (Build.VERSION.SDK_INT >= 31 && !canScheduleExact) {
+                    } else if (reminderAt != null && Build.VERSION.SDK_INT >= 31 && !canScheduleExact) {
                         Text("Android puede retrasar el aviso si la hora exacta está desactivada.", style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = {
                             ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${ctx.packageName}")))
