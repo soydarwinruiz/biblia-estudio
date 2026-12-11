@@ -1,6 +1,6 @@
 {
-  "versionCode": 20,
-  "versionName": "1.9.9",
-  "url": "https://github.com/soydarwinruiz/biblia-estudio/releases/download/v1.9.9/codice-vivo-1.9.9.apk",
-  "notes": "La Agenda del Diario envía avisos desde Códice vivo al guardar una actividad. Puedes elegir avisos como un día o una hora antes sin añadir la actividad al calendario del teléfono."
+  "versionCode": 21,
+  "versionName": "1.9.10",
+  "url": "https://github.com/soydarwinruiz/biblia-estudio/releases/download/v1.9.10/codice-vivo-1.9.10.apk",
+  "notes": "La Agenda muestra la fecha y hora del próximo aviso antes de guardar y avisa si ya pasó. En el lector, las barras reaparecen al terminar el desplazamiento, sin mover el texto."
 }
