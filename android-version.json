@@ -1,6 +1,6 @@
 {
-  "versionCode": 21,
-  "versionName": "1.9.10",
-  "url": "https://github.com/soydarwinruiz/biblia-estudio/releases/download/v1.9.10/codice-vivo-1.9.10.apk",
-  "notes": "La Agenda muestra la fecha y hora del próximo aviso antes de guardar y avisa si ya pasó. En el lector, las barras reaparecen al terminar el desplazamiento, sin mover el texto."
+  "versionCode": 22,
+  "versionName": "1.9.11",
+  "url": "https://github.com/soydarwinruiz/biblia-estudio/releases/download/v1.9.11/codice-vivo-1.9.11.apk",
+  "notes": "El selector identifica el capítulo que estás leyendo. Las opciones para abrir el capítulo completo y volver a capítulos quedan juntas y visibles al recorrer listas largas de versículos."
 }
