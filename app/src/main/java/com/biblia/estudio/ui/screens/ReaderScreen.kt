@@ -83,6 +83,7 @@ import com.biblia.estudio.ui.openPulpit
 import com.biblia.estudio.ui.theme.HighlightColors
 import com.biblia.estudio.ui.theme.HighlightNames
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.biblia.estudio.ui.theme.Serif
 import com.biblia.estudio.ui.theme.TopicColors
@@ -769,19 +770,21 @@ fun BookChapterPicker(
                     }
                 } else if (selChapter == 0) {
                     if (pickVerse) Text(
-                        "Toca un capítulo para ver sus versículos.",
+                        if (sb.id == current && currentChapter != null) "Capítulo actual: $currentChapter"
+                        else "Toca un capítulo para ver sus versículos.",
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                     LazyVerticalGrid(GridCells.Adaptive(52.dp), state = chapterGridState) {
                         items((1..sb.chapters).toList()) { ch ->
-                            OutlinedButton(onClick = { if (pickVerse) selChapter = ch else onPick(sb.id, ch, 0) }, modifier = Modifier.padding(2.dp), contentPadding = PaddingValues(0.dp),
-                                colors = if (sb.id == current && ch == currentChapter) ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else ButtonDefaults.outlinedButtonColors()) { Text("$ch") }
+                            val isCurrent = sb.id == current && ch == currentChapter
+                            OutlinedButton(onClick = { if (pickVerse) selChapter = ch else onPick(sb.id, ch, 0) }, modifier = Modifier.padding(2.dp)
+                                .semantics { selected = isCurrent }, contentPadding = PaddingValues(0.dp),
+                                colors = if (isCurrent) ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) else ButtonDefaults.outlinedButtonColors()) { Text("$ch") }
                         }
                     }
                 } else {
                     val verseCount by produceState(0, sb.id, selChapter) { value = c.content.verseCount(sb.id, selChapter) }
-                    TextButton(onClick = { onPick(sb.id, selChapter, 0) }) { Text("Ir al capítulo completo") }
                     LazyVerticalGrid(GridCells.Adaptive(52.dp)) {
                         items((1..verseCount).toList()) { v ->
                             OutlinedButton(onClick = { onPick(sb.id, selChapter, v) }, modifier = Modifier.padding(2.dp), contentPadding = PaddingValues(0.dp)) { Text("$v") }
@@ -790,9 +793,12 @@ fun BookChapterPicker(
                 }
             }
         },
+        dismissButton = {
+            if (selChapter > 0) TextButton(onClick = { selChapter = 0 }) { Text("Volver a capítulos") }
+        },
         confirmButton = {
             when {
-                selChapter > 0 -> TextButton(onClick = { selChapter = 0 }) { Text("Volver a capítulos") }
+                selChapter > 0 && selectedBook != null -> TextButton(onClick = { onPick(selectedBook.id, selChapter, 0) }) { Text("Ir al capítulo completo") }
                 selectedBook != null -> TextButton(onClick = { selBook = null }) { Text("Cambiar de libro") }
                 else -> TextButton(onClick = onDismiss) { Text("Cerrar") }
             }

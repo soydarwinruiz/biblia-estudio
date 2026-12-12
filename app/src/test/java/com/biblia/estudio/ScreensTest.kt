@@ -166,6 +166,8 @@ class ScreensTest {
         waitText("El Verbo hecho carne")
         rule.onAllNodesWithText("Juan 1", useUnmergedTree = true).onLast().performClick()
         waitText("Juan · Capítulos")
+        rule.onNodeWithText("Capítulo actual: 1").assertIsDisplayed()
+        rule.onNodeWithText("1").assertIsSelected()
         rule.onNodeWithText("2").performClick()
         waitText("Juan 2 · Versículos")
         rule.onNodeWithText("Volver a capítulos").performClick()

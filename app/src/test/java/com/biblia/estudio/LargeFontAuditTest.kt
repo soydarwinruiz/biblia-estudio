@@ -104,6 +104,16 @@ class LargeFontAuditTest {
                 val label = rendered.layoutInput.text
                 org.junit.Assert.assertFalse("Encabezado con puntos suspensivos: $label", rendered.isLineEllipsized(0))
                 org.junit.Assert.assertEquals("Encabezado cortado: $label", label.length, rendered.getLineEnd(0, visibleEnd = true))
+                if (name == "Salmos") {
+                    rule.onNode(title, useUnmergedTree = true).performClick()
+                    rule.onNodeWithText("119").assertIsSelected().performClick()
+                    rule.waitUntil(10_000) { rule.onAllNodesWithText("1").fetchSemanticsNodes().isNotEmpty() }
+                    rule.onAllNodes(hasScrollAction()).onLast().performScrollToIndex(175)
+                    rule.onNodeWithText("176").assertIsDisplayed()
+                    rule.onNodeWithText("Ir al capítulo completo").assertIsDisplayed()
+                    rule.onNodeWithText("Volver a capítulos").assertIsDisplayed().performClick()
+                    rule.onNodeWithText("119").assertIsSelected().assertIsDisplayed()
+                }
             }
         }
     }
