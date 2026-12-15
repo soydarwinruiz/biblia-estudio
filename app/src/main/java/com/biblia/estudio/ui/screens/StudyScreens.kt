@@ -56,18 +56,18 @@ fun StudyHubScreen(nav: NavController) {
                     }
                 }
             }
-            item { SectionHeader("Herramientas de estudio") }
-            item { HubItem(Icons.Filled.School, "Academia bíblica", "Cursos breves con actividades y evaluación") { nav.navigate("academy") } }
-            item { HubItem(Icons.Filled.AccountTree, "Conexiones bíblicas", "Referencias cruzadas de un pasaje") { nav.navigate("connections") } }
-            item { HubItem(Icons.Filled.ViewColumn, "Mesa de estudio", "Comparar traducciones y notas en paneles adaptativos") { nav.navigate("parallel") } }
-            item { HubItem(Icons.Filled.Timeline, "Cronología y lugares", "Panorama narrativo y lugares bíblicos") { nav.navigate("timeline") } }
-            item { HubItem(Icons.Filled.LibraryBooks, "Biblioteca personal / Strong", "Importar recursos autorizados y consultar términos y texto interlineal") { nav.navigate("library") } }
             item { SectionHeader("Biblia de Estudio MacArthur") }
             item { HubItem(Icons.Filled.Info, "Introducciones a los libros", "Título, autor y fecha, contexto, temas, retos de interpretación y bosquejo") { picker = "intro" } }
             item { HubItem(Icons.AutoMirrored.Filled.Notes, "Notas versículo a versículo", "Más de 17.000 notas de estudio por capítulo") { picker = "commentary" } }
             item { HubItem(Icons.Filled.Translate, "Diccionario bíblico", "Personas, lugares, términos, objetos y fiestas") { nav.navigate("dictionary") } }
             item { HubItem(Icons.Filled.ListAlt, "Índice temático", "Más de 600 temas con sus referencias") { nav.navigate("index") } }
             item { HubItem(Icons.Filled.CastForEducation, "Lecciones", "Curso diario: panorama de la Biblia y doctrina") { nav.navigate("lessons") } }
+            item { SectionHeader("Herramientas de estudio") }
+            item { HubItem(Icons.Filled.School, "Academia bíblica", "Cursos breves con actividades y evaluación") { nav.navigate("academy") } }
+            item { HubItem(Icons.Filled.AccountTree, "Conexiones bíblicas", "Referencias cruzadas de un pasaje") { nav.navigate("connections") } }
+            item { HubItem(Icons.Filled.ViewColumn, "Mesa de estudio", "Comparar traducciones y notas en paneles adaptativos") { nav.navigate("parallel") } }
+            item { HubItem(Icons.Filled.Timeline, "Cronología y lugares", "Panorama narrativo y lugares bíblicos") { nav.navigate("timeline") } }
+            item { HubItem(Icons.Filled.LibraryBooks, "Biblioteca personal / Strong", "Importar recursos autorizados y consultar términos y texto interlineal") { nav.navigate("library") } }
             val method = articles.filter { it.category == "Método de estudio" }
             if (method.isNotEmpty()) {
                 item { SectionHeader("Método: contexto, exégesis, hermenéutica y homilética") }

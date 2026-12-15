@@ -152,7 +152,7 @@ fun SearchScreen(nav: NavController, settings: AppSettings, initialQuery: String
                     HorizontalDivider()
                 } }
                 if (r != null) {
-                    item { Text("Biblia · ${r.size}${if (hasMore) "+" else ""} resultado${if (r.size == 1) "" else "s"}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(16.dp, 4.dp)) }
+                    item { Text((if (where == 3) "Biblia · " else "") + "${r.size}${if (hasMore) "+" else ""} resultado${if (r.size == 1) "" else "s"}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(16.dp, 4.dp)) }
                     if (r.isEmpty() && refHit == null && where != 3) item { EmptyState(Icons.Filled.Search, "Sin resultados", "Prueba con otras palabras. La búsqueda no distingue acentos.") }
                     items(r) { h ->
                         ListItem(

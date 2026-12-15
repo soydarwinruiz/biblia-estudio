@@ -69,10 +69,18 @@ class MigrationTest {
         helper.createDatabase("mig7.db", 6).use { db ->
             db.execSQL("INSERT INTO studies(title,book,chapter,verse,chapterEnd,verseEnd,contextHistorical,contextLiterary,observation,keyWords,structure,exegeticalIdea,originalMeaning,principle,crossReferences,application,proposition,purpose,outline,illustrations,sermonApplication,conclusion,created,updated) VALUES ('Estudio',43,3,16,3,16,'','','obs','','','','','','','','','','','','','',1,1)")
         }
-        val db = helper.runMigrationsAndValidate("mig7.db", 7, true)
-        db.query("SELECT title,observation,series,archived,historyJson FROM studies").use {
-            it.moveToFirst(); assertEquals("Estudio", it.getString(0)); assertEquals("obs", it.getString(1)); assertEquals("", it.getString(2)); assertEquals(0, it.getInt(3)); assertEquals("", it.getString(4))
-        }
-        db.close()
+        // Abrir con Room ejecuta la migración real 6→7 y valida el esquema generado.
+        // No depende de empaquetar el JSON 7.json en los assets antes de KSP.
+        val room = androidx.room.Room.databaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext,
+            UserDatabase::class.java, "mig7.db"
+        ).allowMainThreadQueries().build()
+        try {
+            val db = room.openHelper.writableDatabase
+            assertEquals(7, db.version)
+            db.query("SELECT title,observation,series,archived,historyJson FROM studies").use {
+                it.moveToFirst(); assertEquals("Estudio", it.getString(0)); assertEquals("obs", it.getString(1)); assertEquals("", it.getString(2)); assertEquals(0, it.getInt(3)); assertEquals("", it.getString(4))
+            }
+        } finally { room.close() }
     }
 }

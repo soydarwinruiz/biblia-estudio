@@ -16,6 +16,8 @@ name: Publicar versión
 on:
   push:
     tags: ["publicar/v*"]
+    branches: [main]
+    paths: [".github/release-requests/android-2.0.0-rc.1.md"]
   workflow_dispatch:
     inputs:
       notas:
@@ -42,7 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.event_name == 'push' && github.ref_type == 'branch' && github.sha || 'main' }}
           fetch-depth: 0
 
       - uses: actions/setup-java@v4
@@ -55,7 +57,7 @@ jobs:
       - name: Leer la versión
         id: version
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "tag" ]; then
             tag_commit=$(git rev-parse "${GITHUB_REF}^{commit}")
             if [ "$tag_commit" != "$(git rev-parse HEAD)" ]; then
               echo "::error::La etiqueta de publicación debe apuntar al último commit de main."
@@ -64,7 +66,13 @@ jobs:
           fi
           code=$(grep -oP 'versionCode\s*=\s*\K\d+' app/build.gradle.kts)
           name=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
-          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ]; then
+            if [ "$GITHUB_REF_NAME" != "main" ] || [ "$name" != "2.0.0-rc.1" ] || [ "$code" != "23" ] || [ ! -s ".github/release-requests/android-2.0.0-rc.1.md" ]; then
+              echo "::error::La solicitud explícita de publicación no coincide con la versión candidata."
+              exit 1
+            fi
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "tag" ]; then
             expected="publicar/v$name"
             retry="${GITHUB_REF_NAME#"$expected-reintento-"}"
             if [ "$GITHUB_REF_NAME" != "$expected" ] && ! [[ "$GITHUB_REF_NAME" == "$expected-reintento-"* && "$retry" =~ ^[0-9]+$ ]]; then
@@ -85,6 +93,16 @@ jobs:
 
       - name: Validar antes de firmar
         run: ./gradlew --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process :app:assembleDebug :app:testDebugUnitTest
+
+      - name: Guardar informe de validación
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informes-publicacion-android
+          path: |
+            app/build/reports/tests/
+            app/schemas/
+          if-no-files-found: ignore
 
       - name: Preparar la clave de firma
         env:
@@ -186,7 +204,9 @@ jobs:
           CODE: ${{ steps.version.outputs.code }}
           NAME: ${{ steps.version.outputs.name }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ]; then
+            NOTAS=$(cat ".github/release-requests/android-2.0.0-rc.1.md")
+          elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
             NOTAS=$(git for-each-ref --format='%(contents)' "$GITHUB_REF")
             if [ -z "$NOTAS" ]; then
               echo "::error::La etiqueta anotada debe contener las notas de la versión."
@@ -194,7 +214,19 @@ jobs:
             fi
           fi
           apk="app/build/outputs/apk/release/codice-vivo-$NAME.apk"
-          gh release create "v$NAME" "$apk" --target main --title "Códice vivo $NAME" --notes "$NOTAS"
+          git fetch origin main
+          if [ "$(git rev-parse origin/main)" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::main cambió durante la validación. No se publica un APK desactualizado."
+            exit 1
+          fi
+          # Los candidatos se publican como versiones preliminares, sin sustituir
+          # automáticamente el canal estable de los teléfonos.
+          if [[ "$NAME" == *-rc.* ]]; then
+            gh release create "v$NAME" "$apk" --target "$(git rev-parse HEAD)" --title "Códice vivo $NAME" --notes "$NOTAS" --prerelease
+            echo "APK candidato firmado publicado; el canal estable permanece sin cambios."
+            exit 0
+          fi
+          gh release create "v$NAME" "$apk" --target "$(git rev-parse HEAD)" --title "Códice vivo $NAME" --notes "$NOTAS"
           url="https://github.com/${{ github.repository }}/releases/download/v$NAME/codice-vivo-$NAME.apk"
           jq -n --argjson code "$CODE" --arg name "$NAME" --arg url "$url" --arg notes "$NOTAS" \
             '{versionCode: $code, versionName: $name, url: $url, notes: $notes}' > android-version.json
