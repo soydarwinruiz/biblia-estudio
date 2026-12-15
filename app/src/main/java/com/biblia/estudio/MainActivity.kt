@@ -142,7 +142,7 @@ class MainActivity : ComponentActivity() {
                 fun n(k: String) = data.getQueryParameter(k)?.toIntOrNull() ?: 0
                 if (n("b") in 1..66) refRoute(com.biblia.estudio.data.content.PassageRef(n("b"), n("c").coerceAtLeast(1), n("v"), n("c").coerceAtLeast(1), n("ve"))) else null
             }
-            "reader", "search", "memory", "journal", "today", "progress" -> data.host
+            "reader", "search", "memory", "journal", "today", "progress", "updates" -> data.host
             else -> null
         }
     }

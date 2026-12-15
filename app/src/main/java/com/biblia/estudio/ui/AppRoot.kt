@@ -191,6 +191,7 @@ fun AppRoot(settings: AppSettings, externalRoute: String? = null, onExternalCons
             composable("prayer?o={o}", arguments = listOf(navArgument("o") { type = NavType.IntType; defaultValue = 0 })) { e -> PrayerScreen(nav, LocalSettings.current, e.arguments!!.getInt("o")) }
             composable("memory") { MemoryScreen(nav, LocalSettings.current) }
             composable("settings") { SettingsScreen(nav, LocalSettings.current) }
+            composable("updates") { UpdatesScreen(nav) }
             composable("journal?t={t}", arguments = listOf(navArgument("t") { type = NavType.IntType; defaultValue = 0 })) { e -> JournalScreen(nav, e.arguments!!.getInt("t")) }
             composable("journal/{id}?kind={kind}&b={b}&c={c}&v={v}", arguments = listOf(
                 navArgument("id") { type = NavType.LongType }, navArgument("kind") { type = NavType.StringType; defaultValue = "prayer" },

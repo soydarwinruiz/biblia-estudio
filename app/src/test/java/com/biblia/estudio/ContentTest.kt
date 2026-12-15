@@ -171,6 +171,12 @@ class ContentTest {
         val i = com.biblia.estudio.work.UpdateCheck.parse("""{"versionCode": 8, "versionName": "1.6", "url": "https://x/y.apk", "notes": "Novedades"}""")!!
         assertEquals(8L, i.versionCode); assertEquals("1.6", i.versionName); assertEquals("https://x/y.apk", i.url)
         assertEquals(null, com.biblia.estudio.work.UpdateCheck.parse("<html>404</html>"))
+        val hash = "a".repeat(64)
+        val verified = com.biblia.estudio.work.UpdateCheck.parse("""{"versionCode":25,"versionName":"2.0.1","url":"https://x/app.apk","size":55500000,"sha256":"$hash"}""")!!
+        assertEquals(55500000L, verified.size)
+        assertEquals(hash, verified.sha256)
+        assertNull(com.biblia.estudio.work.UpdateCheck.parse("""{"versionCode":25,"versionName":"2.0.1","url":"https://x/app.apk","size":12}"""))
+        assertNull(com.biblia.estudio.work.UpdateCheck.parse("""{"versionCode":25,"versionName":"2.0.1","url":"https://x/app.apk","size":12,"sha256":"incorrecto"}"""))
         assertNull(com.biblia.estudio.work.UpdateCheck.parse("""{"versionCode":24,"versionName":"2.0.0","url":"http://x/app.apk"}"""))
         assertNull(com.biblia.estudio.work.UpdateCheck.parse("""{"versionCode":0,"versionName":"2.0.0","url":"https://x/app.apk"}"""))
         val web = java.io.File("/home/user/codice-vivo-web/public/android-version.json")

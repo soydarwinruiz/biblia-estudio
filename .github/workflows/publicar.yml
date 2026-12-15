@@ -17,7 +17,7 @@ on:
   push:
     tags: ["publicar/v*"]
     branches: [main]
-    paths: [".github/release-requests/android-2.0.0.md"]
+    paths: [".github/release-requests/android-2.0.1.md"]
   workflow_dispatch:
     inputs:
       notas:
@@ -67,7 +67,7 @@ jobs:
           code=$(grep -oP 'versionCode\s*=\s*\K\d+' app/build.gradle.kts)
           name=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
           if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ]; then
-            if [ "$GITHUB_REF_NAME" != "main" ] || [ "$name" != "2.0.0" ] || [ "$code" != "24" ] || [ ! -s ".github/release-requests/android-2.0.0.md" ]; then
+            if [ "$GITHUB_REF_NAME" != "main" ] || [ "$name" != "2.0.1" ] || [ "$code" != "25" ] || [ ! -s ".github/release-requests/android-2.0.1.md" ]; then
               echo "::error::La solicitud explícita de publicación no coincide con la versión estable."
               exit 1
             fi
@@ -205,7 +205,7 @@ jobs:
           NAME: ${{ steps.version.outputs.name }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ]; then
-            NOTAS=$(cat ".github/release-requests/android-2.0.0.md")
+            NOTAS=$(cat ".github/release-requests/android-2.0.1.md")
           elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
             NOTAS=$(git for-each-ref --format='%(contents)' "$GITHUB_REF")
             if [ -z "$NOTAS" ]; then
@@ -228,8 +228,10 @@ jobs:
           fi
           gh release create "v$NAME" "$apk" --target "$(git rev-parse HEAD)" --title "Códice vivo $NAME" --notes "$NOTAS"
           url="https://github.com/${{ github.repository }}/releases/download/v$NAME/codice-vivo-$NAME.apk"
-          jq -n --argjson code "$CODE" --arg name "$NAME" --arg url "$url" --arg notes "$NOTAS" \
-            '{versionCode: $code, versionName: $name, url: $url, notes: $notes}' > android-version.json
+          size=$(stat -c%s "$apk")
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          jq -n --argjson code "$CODE" --arg name "$NAME" --arg url "$url" --arg notes "$NOTAS" --argjson size "$size" --arg sha "$sha" \
+            '{versionCode: $code, versionName: $name, url: $url, notes: $notes, size: $size, sha256: $sha}' > android-version.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           schema="app/schemas/com.biblia.estudio.data.user.UserDatabase/7.json"

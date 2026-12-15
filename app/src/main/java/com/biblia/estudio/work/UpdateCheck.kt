@@ -34,7 +34,10 @@ object UpdateCheck {
     private const val NOTIF_UPDATE = 3
     private const val NOTIF_WHATS_NEW = 4
 
-    data class Info(val versionCode: Long, val versionName: String, val url: String, val notes: String)
+    data class Info(
+        val versionCode: Long, val versionName: String, val url: String, val notes: String,
+        val size: Long? = null, val sha256: String? = null
+    )
 
     fun parse(json: String): Info? = runCatching {
         val o = JSONObject(json)
@@ -43,7 +46,11 @@ object UpdateCheck {
         val url = o.getString("url")
         val uri = java.net.URI(url)
         require(code > 0 && name.isNotBlank() && uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null && uri.path.endsWith(".apk"))
-        Info(code, name, url, o.optString("notes"))
+        val size = if (o.has("size")) o.getLong("size") else null
+        val sha = if (o.has("sha256")) o.getString("sha256") else null
+        require((size == null && sha == null) ||
+            (size != null && sha != null && ApkIntegrity.validMetadata(size, sha))) { "Metadatos del APK no válidos" }
+        Info(code, name, url, o.optString("notes"), size, sha)
     }.getOrNull()
 
     fun currentVersion(context: Context): Pair<Long, String> {
@@ -65,9 +72,19 @@ object UpdateCheck {
         try {
             con.connectTimeout = 10_000; con.readTimeout = 10_000; con.useCaches = false
             check(con.responseCode == 200) { "No se pudo consultar el servidor de actualizaciones" }
-            val info = parse(con.inputStream.bufferedReader().use { it.readText() }) ?: error("El archivo de actualización no es válido")
-            val expected = "https://github.com/soydarwinruiz/biblia-estudio/releases/download/"
-            check(info.url.startsWith(expected) && java.net.URI(info.url).path.startsWith("/soydarwinruiz/biblia-estudio/releases/download/")) { "Origen de actualización no válido" }
+            val text = con.inputStream.bufferedReader().use { reader ->
+                val buffer = CharArray(65537)
+                var count = 0
+                while (count < buffer.size) {
+                    val n = reader.read(buffer, count, buffer.size - count)
+                    if (n < 0) break
+                    count += n
+                }
+                require(count <= 65536) { "Archivo de actualización demasiado grande" }
+                String(buffer, 0, count)
+            }
+            val info = parse(text) ?: error("El archivo de actualización no es válido")
+            check(ApkIntegrity.validReleaseUrl(info.versionName, info.url)) { "Origen de actualización no válido" }
             info
         } finally { con.disconnect() }
     }
@@ -86,12 +103,14 @@ object UpdateCheck {
 
     fun notifyUpdate(context: Context, info: Info) {
         if (!Notifications.canNotify(context)) return
-        val open = PendingIntent.getActivity(context, 30, Intent(Intent.ACTION_VIEW, Uri.parse(info.url)), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val body = "Toca para descargar la versión ${info.versionName}." + if (info.notes.isNotBlank()) "\n\n${info.notes}" else ""
+        val intent = Intent(context, MainActivity::class.java).setData(Uri.parse("codicevivo://updates"))
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val open = PendingIntent.getActivity(context, 30, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val body = "Abre Códice vivo para descargar e instalar la versión ${info.versionName}." + if (info.notes.isNotBlank()) "\n\n${info.notes}" else ""
         val n = NotificationCompat.Builder(context, Notifications.CHANNEL_UPDATES)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Nueva versión de Códice vivo: ${info.versionName}")
-            .setContentText("Toca para descargarla")
+            .setContentText("Toca para actualizar desde la app")
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(open).setAutoCancel(true).build()
         @Suppress("MissingPermission")
