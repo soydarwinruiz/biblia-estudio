@@ -55,6 +55,12 @@ fun StudyHubScreen(nav: NavController) {
                     }
                 }
             }
+            item { SectionHeader("Herramientas de estudio") }
+            item { HubItem(Icons.Filled.School, "Academia bíblica", "Cursos breves con actividades y evaluación") { nav.navigate("academy") } }
+            item { HubItem(Icons.Filled.AccountTree, "Conexiones bíblicas", "Referencias cruzadas de un pasaje") { nav.navigate("connections") } }
+            item { HubItem(Icons.Filled.ViewColumn, "Mesa de estudio", "Comparar traducciones y notas en paneles adaptativos") { nav.navigate("parallel") } }
+            item { HubItem(Icons.Filled.Timeline, "Cronología y lugares", "Panorama narrativo y lugares bíblicos") { nav.navigate("timeline") } }
+            item { HubItem(Icons.Filled.LibraryBooks, "Biblioteca personal / Strong", "Importar recursos autorizados y consultar términos y texto interlineal") { nav.navigate("library") } }
             item { SectionHeader("Biblia de Estudio MacArthur") }
             item { HubItem(Icons.Filled.Info, "Introducciones a los libros", "Título, autor y fecha, contexto, temas, retos de interpretación y bosquejo") { picker = "intro" } }
             item { HubItem(Icons.AutoMirrored.Filled.Notes, "Notas versículo a versículo", "Más de 17.000 notas de estudio por capítulo") { picker = "commentary" } }
@@ -365,12 +371,20 @@ fun IndexTopicScreen(nav: NavController, id: Int) {
 fun StudiesListScreen(nav: NavController) {
     val c = LocalContext.current.app
     val studies by c.user.dao.studies().collectAsState(initial = emptyList())
+    var query by rememberSaveable { mutableStateOf("") }
+    var sermonsOnly by rememberSaveable { mutableStateOf(false) }
+    val visible = studies.filter { (!sermonsOnly || it.outline.isNotBlank() || it.proposition.isNotBlank()) &&
+        (query.isBlank() || listOf(it.title, it.proposition, it.outline, c.content.label(PassageRef(it.book, it.chapter, it.verse))).any { value -> value.contains(query, ignoreCase = true) }) }
     var picker by remember { mutableStateOf(false) }
     Scaffold(topBar = { BackTopBar("Mis estudios", { nav.popBackStack() }) },
         floatingActionButton = { ExtendedFloatingActionButton(onClick = { picker = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Nuevo") }) }) { pad ->
         LazyColumn(Modifier.padding(pad)) {
+            item {
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(16.dp), label = { Text("Buscar estudios o series") }, singleLine = true)
+                FilterChip(sermonsOnly, { sermonsOnly = !sermonsOnly }, { Text("Solo sermones con bosquejo") }, Modifier.padding(horizontal = 16.dp))
+            }
             if (studies.isEmpty()) item { EmptyState(Icons.Filled.School, "Sin estudios todavía", "Selecciona versículos en la Biblia y toca «Estudiar», o crea uno nuevo.") }
-            items(studies) { s ->
+            items(visible) { s ->
                 ListItem(headlineContent = { Text(s.title) },
                     supportingContent = { Text(c.content.label(PassageRef(s.book, s.chapter, s.verse, s.chapterEnd, s.verseEnd)) + " · " + DateFormat.getDateInstance().format(Date(s.updated))) },
                     overlineContent = { if (s.proposition.isNotBlank()) Text(s.proposition, maxLines = 1, overflow = TextOverflow.Ellipsis) },

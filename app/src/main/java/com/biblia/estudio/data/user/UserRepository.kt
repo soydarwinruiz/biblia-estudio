@@ -88,8 +88,8 @@ class UserRepository(private val db: UserDatabase) {
     suspend fun markPlanDay(planId: Int, day: Int, done: Boolean): Boolean {
         if (!done) { dao.unmarkPlanDay(planId, day); return false }
         if (dao.markPlanDay(PlanDayDone(planId, day)) == -1L) return false
-        val start = dao.enrollment(planId)?.startDay ?: today()
-        return award("plan:$planId:$start:$day", Points.PLAN_DAY)
+        if (dao.dumpAwards().any { it.key.startsWith("plan:$planId:") && it.key.substringAfterLast(':') == day.toString() }) return false
+        return award("plan:$planId:fixed:$day", Points.PLAN_DAY)
     }
 
     /** Pausar conserva todos los días; reanudar ajusta el calendario al primer día pendiente. */

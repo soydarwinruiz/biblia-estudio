@@ -1,5 +1,9 @@
 # Códice vivo — Biblia de estudio (Android)
 
+## Candidato 2.0.0-rc.1 (Android)
+
+Incluye protección y fusión de respaldos, pausa de planes, búsqueda paginada con filtro por libro y operadores, pantalla de herramientas, academia introductoria, conexiones, mesa de estudio adaptativa, cronología y lugares, calendario mensual, duplicación y exportación Markdown de estudios y modo predicación. Biblioteca modular local: [formato de importación](docs/modulos-android.md). El visor Strong/interlineal requiere módulos legítimos aportados por el usuario; no incluye un corpus lingüístico nuevo. La compilación de prueba se obtiene de Actions; no equivale a una Release firmada. La distribución pública exige verificar derechos de los contenidos.
+
 **Autor: Danruz**
 
 Aplicación Android en Kotlin + Jetpack Compose. Todo el contenido (Biblias, notas de estudio, contenido diario)

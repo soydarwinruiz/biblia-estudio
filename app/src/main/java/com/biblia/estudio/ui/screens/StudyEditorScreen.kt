@@ -101,6 +101,26 @@ fun StudyEditorScreen(nav: NavController, settings: AppSettings, id: Long, initi
                             }
                         }
                     })
+                    DropdownMenuItem(text = { Text("Exportar Markdown") }, onClick = {
+                        shareMenu = false
+                        s?.let { st ->
+                            val ref = PassageRef(st.book, st.chapter, st.verse, st.chapterEnd, st.verseEnd)
+                            shareFile(ctx, "estudio-${st.id}.md", "text/markdown") { f ->
+                                f.writeText("# ${st.title}\n\n${c.content.label(ref)}\n\n" + studySections(st).joinToString("\n\n") { (heading, body) -> "## $heading\n\n$body" })
+                            }
+                        }
+                    })
+                    DropdownMenuItem(text = { Text("Duplicar como nuevo estudio") }, onClick = {
+                        shareMenu = false
+                        s?.let { st -> scope.launch {
+                            val copyId = c.user.saveStudy(st.copy(id = 0, title = st.title + " (copia)"))
+                            nav.navigate("studyedit/$copyId")
+                        } }
+                    })
+                    DropdownMenuItem(text = { Text("Predicar mi bosquejo") }, onClick = {
+                        shareMenu = false
+                        scope.launch { persist(); if (savedId > 0) nav.navigate("sermon/$savedId") }
+                    })
                     DropdownMenuItem(text = { Text("Abrir en modo púlpito") }, onClick = {
                         shareMenu = false
                         s?.let { nav.openPulpit(PassageRef(it.book, it.chapter, it.verse, it.chapterEnd, it.verseEnd)) }
@@ -125,6 +145,7 @@ fun StudyEditorScreen(nav: NavController, settings: AppSettings, id: Long, initi
                         Field("Contexto literario", s.contextLiterary, "Género, lugar en el libro, párrafos anteriores y posteriores…") { v -> upd { it.copy(contextLiterary = v) } }
                     }
                     2 -> {
+                        OutlinedButton(onClick = { nav.navigate("library") }) { Text("Léxicos y texto original importados") }
                         Guide("Exégesis: extrae del texto lo que el autor quiso decir. Observa repeticiones, conectores (porque, por tanto, para que), verbos principales, mandatos y promesas. Compara versiones.")
                         OutlinedButton(onClick = { nav.navigate("compare/${s.book}/${s.chapter}/${maxOf(1, s.verse)}") }) { Text("Comparar versiones") }
                         Field("Observaciones", s.observation, "¿Quién? ¿Qué? ¿Cuándo? ¿Dónde? ¿Por qué? ¿Cómo?") { v -> upd { it.copy(observation = v) } }

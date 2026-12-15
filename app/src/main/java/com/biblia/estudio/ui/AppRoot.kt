@@ -136,6 +136,14 @@ fun AppRoot(settings: AppSettings, externalRoute: String? = null, onExternalCons
         ) {
         NavHost(nav, startDestination = "today", modifier = Modifier.padding(bottom = if (showBar && !overlayBar) pad.calculateBottomPadding() else 0.dp).imePadding()) {
             composable("today") { TodayScreen(nav, LocalSettings.current) }
+            composable("tools") { StudyToolsScreen(nav) }
+            composable("academy") { AcademyScreen(nav) }
+            composable("timeline") { TimelineScreen(nav) }
+            composable("connections") { ConnectionsScreen(nav, LocalSettings.current) }
+            composable("library") { LocalLibraryScreen(nav) }
+            composable("calendar") { MonthAgendaScreen(nav) }
+            composable("sermon/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { e -> SermonScreen(nav, e.arguments!!.getLong("id")) }
+            composable("parallel") { ParallelWorkspaceScreen(nav, LocalSettings.current) }
             composable(
                 "reader?b={b}&c={c}&v={v}&ve={ve}&from={from}",
                 arguments = listOf(

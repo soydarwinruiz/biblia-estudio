@@ -89,6 +89,7 @@ fun JournalScreen(nav: NavController, initialTab: Int = 0) {
                 Tab(tab == 1, { tab = 1 }, text = { Text("Oración") }, icon = { Icon(Icons.Filled.VolunteerActivism, null) })
                 Tab(tab == 2, { tab = 2 }, text = { Text("Diario") }, icon = { Icon(Icons.Filled.EditNote, null) })
             }
+            if (tab == 0) OutlinedButton(onClick = { nav.navigate("calendar") }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) { Text("Ver calendario mensual") }
             val list = entries ?: return@Column
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
                 if (tab == 0) {

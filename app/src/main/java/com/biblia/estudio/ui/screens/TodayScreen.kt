@@ -56,7 +56,8 @@ fun shareText(context: android.content.Context, text: String) {
 @Composable
 fun TodayScreen(nav: NavController, settings: AppSettings) {
     val ctx = LocalContext.current; val c = ctx.app; val scope = rememberCoroutineScope()
-    val realToday = remember { today() }
+    var realToday by remember { mutableLongStateOf(today()) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(30_000); realToday = today() } }
     var offset by rememberSaveable { mutableIntStateOf(0) }
     val day = realToday + offset
     val isToday = offset == 0
@@ -66,9 +67,9 @@ fun TodayScreen(nav: NavController, settings: AppSettings) {
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000); clock = java.time.LocalTime.now() } }
     val greeting = com.biblia.estudio.domain.Greeting.forTime(clock, settings.userName.substringBefore(" "))
     // Actividades de la agenda en los próximos 7 días (máx. 3)
-    val startOfToday = remember { java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }
+    val startOfToday = remember(realToday) { java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }
     val allEvents by remember { c.user.dao.events() }.collectAsState(initial = emptyList())
-    val upcoming = remember(allEvents) { upcomingOccurrences(allEvents, startOfToday, startOfToday + 8 * 86_400_000L).take(3) }
+    val upcoming = remember(allEvents, startOfToday) { upcomingOccurrences(allEvents, startOfToday, startOfToday + 8 * 86_400_000L).take(3) }
     val pos = posOrNull ?: com.biblia.estudio.data.prefs.ReadingPosition()
     val memoryDue by c.user.dao.dueMemoryCount(realToday).collectAsState(initial = 0)
     val speaking by c.speaker.speaking.collectAsState()
@@ -129,6 +130,7 @@ fun TodayScreen(nav: NavController, settings: AppSettings) {
                     StatPill("✅", "${doneTypes.size + (if (quizToday != null) 1 else 0)}/5", "hoy")
                 }
             }
+            if (isToday) QuickStudyActions(nav)
             if (!isToday) AssistChip(onClick = { offset = 0 }, label = { Text("Volver a hoy") }, modifier = Modifier.padding(horizontal = 16.dp))
             if (isToday && posOrNull != null) ElevatedCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clickable { nav.openRef(PassageRef(pos.book, pos.chapter)) }) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
