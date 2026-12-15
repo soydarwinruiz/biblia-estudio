@@ -110,10 +110,16 @@ class UserRepository(private val db: UserDatabase) {
         dao.deleteEnrollment(planId); dao.clearPlanDays(planId)
     }
 
-    suspend fun saveStudy(s: Study): Long {
+    suspend fun saveStudy(s: Study): Long = db.withTransaction {
         val now = System.currentTimeMillis()
-        return if (s.id == 0L) { addPoints(Points.STUDY); dao.insertStudy(s.copy(created = now, updated = now)) }
-        else { dao.upsertStudy(s.copy(updated = now)); s.id }
+        if (s.id == 0L) {
+            addPoints(Points.STUDY); dao.insertStudy(s.copy(created = now, updated = now))
+        } else {
+            val previous = dao.study(s.id)
+            val history = if (previous != null && StudyHistory.changed(previous, s)) StudyHistory.record(previous)
+                else previous?.historyJson ?: s.historyJson
+            dao.upsertStudy(s.copy(updated = now, historyJson = history)); s.id
+        }
     }
 
     suspend fun createTopic(name: String, description: String, color: Int): Long =

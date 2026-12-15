@@ -48,8 +48,11 @@ fun StudyEditorScreen(nav: NavController, settings: AppSettings, id: Long, initi
     var confirmDelete by remember { mutableStateOf(false) }
     var shareMenu by remember { mutableStateOf(false) }
     var templateDialog by remember { mutableStateOf(false) }
+    var historyDialog by remember { mutableStateOf(false) }
+    var revisionToRestore by remember { mutableStateOf<com.biblia.estudio.data.user.StudyRevision?>(null) }
+    var editVersion by remember { mutableLongStateOf(0L) }
     LaunchedEffect(id) {
-        study = if (id > 0) c.user.dao.study(id) else {
+        study = if (savedId > 0) c.user.dao.study(savedId) else {
             val r = initialRef
             Study(title = "Estudio de " + c.content.label(r), book = r.book, chapter = r.chapter, verse = r.verse, chapterEnd = r.chapterEnd, verseEnd = r.verseEnd)
         }
@@ -57,15 +60,23 @@ fun StudyEditorScreen(nav: NavController, settings: AppSettings, id: Long, initi
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var preview by remember { mutableStateOf<PassageRef?>(null) }
     val s = study
-    fun upd(f: (Study) -> Study) { study = study?.let(f); dirty = true }
+    fun upd(f: (Study) -> Study) { study = study?.let(f); dirty = true; editVersion++ }
     val saveLock = remember { kotlinx.coroutines.sync.Mutex() }
     var savedNote by remember { mutableStateOf("") }
     /** Guarda (una sola escritura a la vez, para no duplicar un estudio nuevo). */
     suspend fun persist() = saveLock.withLock {
         val cur = study ?: return@withLock
         if (!dirty && savedId > 0) return@withLock
+        val token = editVersion
         val newId = c.user.saveStudy(cur.copy(id = savedId))
-        savedId = newId; study = study?.copy(id = newId); dirty = false
+        val persisted = c.user.dao.study(newId)
+        savedId = newId
+        if (editVersion == token) {
+            study = persisted ?: cur.copy(id = newId)
+            dirty = false
+        } else {
+            study = study?.copy(id = newId, historyJson = persisted?.historyJson ?: cur.historyJson)
+        }
         savedNote = "Guardado " + java.text.SimpleDateFormat("HH:mm", java.util.Locale("es")).format(java.util.Date())
     }
     fun save(then: () -> Unit = {}) = scope.launch {
@@ -73,7 +84,7 @@ fun StudyEditorScreen(nav: NavController, settings: AppSettings, id: Long, initi
         Toast.makeText(ctx, "Estudio guardado", Toast.LENGTH_SHORT).show(); then()
     }
     // Guardado automático: 1,5 s después de dejar de escribir
-    LaunchedEffect(study) { if (dirty) { kotlinx.coroutines.delay(1500); persist() } }
+    LaunchedEffect(editVersion) { if (dirty) { kotlinx.coroutines.delay(1500); scope.launch { persist() } } }
     // Salir con el gesto o el botón «atrás» del teléfono también guarda
     /** Guarda y sale (la navegación siempre en el hilo principal). */
     fun leave() = scope.launch { persist(); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { nav.popBackStack() } }
@@ -102,6 +113,14 @@ fun StudyEditorScreen(nav: NavController, settings: AppSettings, id: Long, initi
                             }
                         }
                     })
+                    DropdownMenuItem(text = { Text("Historial de versiones") }, onClick = {
+                        shareMenu = false; scope.launch { persist(); historyDialog = true }
+                    })
+                    DropdownMenuItem(text = { Text(if (s?.archived == true) "Retomar estudio" else "Archivar estudio") }, onClick = {
+                        shareMenu = false
+                        upd { it.copy(archived = !it.archived) }
+                        scope.launch { persist(); nav.popBackStack() }
+                    })
                     DropdownMenuItem(text = { Text("Exportar Markdown") }, onClick = {
                         shareMenu = false
                         s?.let { st ->
@@ -114,7 +133,7 @@ fun StudyEditorScreen(nav: NavController, settings: AppSettings, id: Long, initi
                     DropdownMenuItem(text = { Text("Duplicar como nuevo estudio") }, onClick = {
                         shareMenu = false
                         s?.let { st -> scope.launch {
-                            val copyId = c.user.saveStudy(st.copy(id = 0, title = st.title + " (copia)"))
+                            val copyId = c.user.saveStudy(st.copy(id = 0, title = st.title + " (copia)", historyJson = "", archived = false))
                             nav.navigate("studyedit/$copyId")
                         } }
                     })
@@ -138,7 +157,11 @@ fun StudyEditorScreen(nav: NavController, settings: AppSettings, id: Long, initi
             ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) { TABS.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) } }
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
                 when (tab) {
-                    0 -> PassageTab(s, ref, settings, ::upd, nav) { preview = it }
+                    0 -> {
+                        OutlinedTextField(s.series, { v -> upd { it.copy(series = v.take(100)) } }, Modifier.fillMaxWidth(), label = { Text("Proyecto o serie (opcional)") }, singleLine = true)
+                        if (s.archived) Text("Estudio archivado", color = MaterialTheme.colorScheme.primary)
+                        PassageTab(s, ref, settings, ::upd, nav) { preview = it }
+                    }
                     1 -> {
                         Guide("Ubica el pasaje en su contexto: ¿quién escribe, a quién, cuándo y por qué? ¿Qué ocurre antes y después? ¿Dónde encaja en el bosquejo del libro?")
                         IntroHelper(s.book) { preview = it }
@@ -171,6 +194,8 @@ fun StudyEditorScreen(nav: NavController, settings: AppSettings, id: Long, initi
                         Field("Ilustraciones", s.illustrations, "Historias, ejemplos o imágenes que aclaran cada punto") { v -> upd { it.copy(illustrations = v) } }
                         Field("Aplicaciones", s.sermonApplication, "Aplicaciones concretas para la congregación") { v -> upd { it.copy(sermonApplication = v) } }
                         Field("Conclusión e invitación", s.conclusion, "Resumen, llamado y dirección a Cristo") { v -> upd { it.copy(conclusion = v) } }
+                        OutlinedTextField(s.sermonDate, { v -> upd { it.copy(sermonDate = v.take(40)) } }, Modifier.fillMaxWidth(), label = { Text("Fecha de predicación (opcional)") }, singleLine = true)
+                        OutlinedTextField(s.sermonPlace, { v -> upd { it.copy(sermonPlace = v.take(200)) } }, Modifier.fillMaxWidth(), label = { Text("Lugar de predicación (opcional)") }, singleLine = true)
                         Text("Lista de revisión: ¿Fiel al texto? ¿Idea central clara? ¿Exalta a Cristo? ¿Aplica concretamente?", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -184,6 +209,27 @@ fun StudyEditorScreen(nav: NavController, settings: AppSettings, id: Long, initi
         }
     }
     preview?.let { RefPreviewDialog(it, { preview = null }) { r -> nav.openRef(r) } }
+    if (historyDialog) AlertDialog(onDismissRequest = { historyDialog = false }, title = { Text("Historial de versiones") },
+        text = {
+            val versions = com.biblia.estudio.data.user.StudyHistory.read(study?.historyJson.orEmpty()).asReversed()
+            Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                Text("Se conservan hasta ocho estados anteriores de este estudio.")
+                if (versions.isEmpty()) Text("Aún no hay versiones anteriores.")
+                versions.forEach { rev ->
+                    TextButton(onClick = { revisionToRestore = rev; historyDialog = false }) {
+                        Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(rev.at)) + " · " + rev.snapshot.title)
+                    }
+                }
+            }
+        }, confirmButton = { TextButton(onClick = { historyDialog = false }) { Text("Cerrar") } })
+    revisionToRestore?.let { rev -> AlertDialog(onDismissRequest = { revisionToRestore = null },
+        title = { Text("¿Recuperar esta versión?") },
+        text = { Text("El estado actual se conservará en el historial al recuperar la versión seleccionada.") },
+        confirmButton = { TextButton(onClick = {
+            upd { com.biblia.estudio.data.user.StudyHistory.restore(it, rev) }
+            revisionToRestore = null; scope.launch { persist() }
+        }) { Text("Recuperar") } },
+        dismissButton = { TextButton(onClick = { revisionToRestore = null }) { Text("Cancelar") } }) }
     if (templateDialog) AlertDialog(onDismissRequest = { templateDialog = false }, title = { Text("Plantillas de predicación") },
         text = {
             Column {

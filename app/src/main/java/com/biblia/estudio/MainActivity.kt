@@ -49,6 +49,19 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settingsOrNull by c.settings.settings.collectAsState(initial = null)
             val settings = settingsOrNull ?: AppSettings()
+            val keyguard = remember { getSystemService(android.app.KeyguardManager::class.java) }
+            var unlocked by remember { mutableStateOf(false) }
+            var lockMessage by remember { mutableStateOf("") }
+            val credentialLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+            ) { result ->
+                unlocked = result.resultCode == android.app.Activity.RESULT_OK
+                if (!unlocked) lockMessage = "No se confirmó la credencial."
+            }
+            LaunchedEffect(settings.appLock) {
+                if (settings.appLock) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                else { window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); unlocked = false }
+            }
             var ready by remember { mutableStateOf(false) }
             var progress by remember { mutableFloatStateOf(0f) }
             var error by remember { mutableStateOf<String?>(null) }
@@ -72,6 +85,17 @@ class MainActivity : ComponentActivity() {
             BibliaTheme(settings.theme, settings.dynamicColor) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     when {
+                        ready && settingsOrNull != null && settings.appLock && keyguard?.isDeviceSecure == true && !unlocked ->
+                            Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("Códice vivo protegido", style = MaterialTheme.typography.headlineSmall)
+                                Text("Confirma la credencial del dispositivo para acceder a tus datos.", textAlign = TextAlign.Center)
+                                if (lockMessage.isNotBlank()) Text(lockMessage, color = MaterialTheme.colorScheme.error)
+                                androidx.compose.material3.Button(onClick = {
+                                    val request = keyguard?.createConfirmDeviceCredentialIntent("Códice vivo", "Desbloquea tu espacio de estudio")
+                                    if (request != null) credentialLauncher.launch(request)
+                                    else lockMessage = "No se pudo abrir la autenticación del dispositivo."
+                                }) { Text("Desbloquear") }
+                            }
                         // Bienvenida y recorrido: la primera vez, una vez tras actualizar a la 1.9 y cuando se pide desde Ajustes
                         ready && settingsOrNull != null && (!settings.onboarded || !settings.tourSeen) -> OnboardingScreen(settings)
                         ready && settingsOrNull != null -> AppRoot(settings, pendingIntent?.let { routeFor(it) }) { incoming.value = null }

@@ -1,6 +1,7 @@
 package com.biblia.estudio.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -373,20 +374,36 @@ fun StudiesListScreen(nav: NavController) {
     val studies by c.user.dao.studies().collectAsState(initial = emptyList())
     var query by rememberSaveable { mutableStateOf("") }
     var sermonsOnly by rememberSaveable { mutableStateOf(false) }
-    val visible = studies.filter { (!sermonsOnly || it.outline.isNotBlank() || it.proposition.isNotBlank()) &&
-        (query.isBlank() || listOf(it.title, it.proposition, it.outline, c.content.label(PassageRef(it.book, it.chapter, it.verse))).any { value -> value.contains(query, ignoreCase = true) }) }
+    var archived by rememberSaveable { mutableStateOf(false) }
+    var series by rememberSaveable { mutableStateOf("") }
+    val groups = studies.map { it.series }.filter { it.isNotBlank() }.distinct().sorted()
+    val visible = studies.filter { it.archived == archived && (series.isBlank() || it.series == series) &&
+        (!sermonsOnly || it.outline.isNotBlank() || it.proposition.isNotBlank()) &&
+        (query.isBlank() || listOf(it.title, it.series, it.proposition, it.outline, it.sermonPlace, c.content.label(PassageRef(it.book, it.chapter, it.verse))).any { value -> value.contains(query, ignoreCase = true) }) }
     var picker by remember { mutableStateOf(false) }
     Scaffold(topBar = { BackTopBar("Mis estudios", { nav.popBackStack() }) },
         floatingActionButton = { ExtendedFloatingActionButton(onClick = { picker = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Nuevo") }) }) { pad ->
         LazyColumn(Modifier.padding(pad)) {
             item {
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(16.dp), label = { Text("Buscar estudios o series") }, singleLine = true)
+                Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!archived, { archived = false }, { Text("Activos") })
+                    FilterChip(archived, { archived = true }, { Text("Archivados") })
+                }
                 FilterChip(sermonsOnly, { sermonsOnly = !sermonsOnly }, { Text("Solo sermones con bosquejo") }, Modifier.padding(horizontal = 16.dp))
+                if (groups.isNotEmpty()) {
+                    Text("Proyectos y series", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelLarge)
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(series.isBlank(), { series = "" }, { Text("Todas") })
+                        groups.forEach { group -> FilterChip(series == group, { series = group }, { Text(group) }) }
+                    }
+                }
+                Text("${visible.size} estudios", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
             }
             if (studies.isEmpty()) item { EmptyState(Icons.Filled.School, "Sin estudios todavía", "Selecciona versículos en la Biblia y toca «Estudiar», o crea uno nuevo.") }
             items(visible) { s ->
                 ListItem(headlineContent = { Text(s.title) },
-                    supportingContent = { Text(c.content.label(PassageRef(s.book, s.chapter, s.verse, s.chapterEnd, s.verseEnd)) + " · " + DateFormat.getDateInstance().format(Date(s.updated))) },
+                    supportingContent = { Text(listOf(s.series, c.content.label(PassageRef(s.book, s.chapter, s.verse, s.chapterEnd, s.verseEnd)), s.sermonDate, s.sermonPlace, DateFormat.getDateInstance().format(Date(s.updated))).filter { it.isNotBlank() }.joinToString(" · ")) },
                     overlineContent = { if (s.proposition.isNotBlank()) Text(s.proposition, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.clickable { nav.navigate("studyedit/${s.id}") })
             }

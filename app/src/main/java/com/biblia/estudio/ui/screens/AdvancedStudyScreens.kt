@@ -36,6 +36,7 @@ private val links = listOf(
     QuickLink("Academia", "Cursos y evaluación", "academy"),
     QuickLink("Conexiones", "Referencias cruzadas", "connections"),
     QuickLink("Cronología y lugares", "Panorama bíblico", "timeline"),
+    QuickLink("Atlas esquemático", "Ubicación aproximada de lugares", "atlas"),
     QuickLink("Biblioteca", "Recursos autorizados", "library"),
     QuickLink("Mis estudios", "Sermones y bosquejos", "studies"),
     QuickLink("Calendario", "Agenda mensual", "calendar"),
@@ -178,7 +179,8 @@ fun TimelineScreen(nav: NavController) {
                         TextButton(onClick = { nav.openRef(era.ref) }) { Text(c.content.label(era.ref)) }
                     } } }
                 } else {
-                    item { Text("Gazetteer inicial. Los lugares están vinculados a pasajes; no es un atlas cartográfico.", style = MaterialTheme.typography.bodySmall) }
+                    item { Text("Lugares vinculados a pasajes.", style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = { nav.navigate("atlas") }) { Text("Ver atlas esquemático") } }
                     items(places) { place -> ListItem(headlineContent = { Text(place.name) }, supportingContent = { Text(place.note) }, trailingContent = { TextButton(onClick = { nav.openRef(place.ref) }) { Text("Leer") } }) }
                     item { OutlinedButton(onClick = { nav.navigate("dictionary") }) { Text("Consultar todos los lugares del diccionario") } }
                 }
@@ -344,6 +346,7 @@ fun SermonScreen(nav: NavController, id: Long) {
         val parts = listOf("Proposición" to s.proposition, "Propósito" to s.purpose, "Bosquejo" to s.outline, "Ilustraciones" to s.illustrations, "Aplicación" to s.sermonApplication, "Conclusión" to s.conclusion).filter { it.second.isNotBlank() }
         Column(Modifier.padding(pad).fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(s.title, style = MaterialTheme.typography.titleLarge)
+            if (s.series.isNotBlank() || s.sermonDate.isNotBlank() || s.sermonPlace.isNotBlank()) Text(listOf(s.series, s.sermonDate, s.sermonPlace).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
             Text("%02d:%02d".format(seconds / 60, seconds % 60), style = MaterialTheme.typography.headlineMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(onClick = { running = !running }) { Text(if (running) "Pausar" else "Iniciar") }

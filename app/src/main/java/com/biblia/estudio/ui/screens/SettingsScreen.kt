@@ -208,6 +208,14 @@ fun SettingsScreen(nav: NavController, s: AppSettings) {
             Text("Además, Android incluye tus datos (no la Biblia) en la copia de seguridad de Google del teléfono si la tienes activada.",
                 Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
 
+            SectionHeader("Privacidad")
+            SwitchRow("Proteger la app al abrirla", s.appLock) { value ->
+                val keyguard = ctx.getSystemService(android.app.KeyguardManager::class.java)
+                if (value && keyguard?.isDeviceSecure != true) Toast.makeText(ctx, "Configura primero el PIN, patrón o contraseña del teléfono.", Toast.LENGTH_LONG).show()
+                else set { it.copy(appLock = value) }
+            }
+            Text("Usa la credencial del dispositivo al iniciar Códice vivo y bloquea capturas mientras está activo. No cifra los archivos exportados ni sustituye el bloqueo del teléfono.", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
+
             SectionHeader("Actualizaciones")
             SwitchRow("Avisarme cuando haya una versión nueva", s.updateCheck) { v -> set { it.copy(updateCheck = v) } }
             Text("Una vez al día, solo con conexión, la app lee un archivo público con el número de la última versión. No envía ningún dato tuyo.",

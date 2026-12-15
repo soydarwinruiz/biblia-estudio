@@ -139,6 +139,7 @@ fun AppRoot(settings: AppSettings, externalRoute: String? = null, onExternalCons
             composable("tools") { StudyToolsScreen(nav) }
             composable("academy") { AcademyScreen(nav) }
             composable("timeline") { TimelineScreen(nav) }
+            composable("atlas") { AtlasScreen(nav) }
             composable("connections") { ConnectionsScreen(nav, LocalSettings.current) }
             composable("library") { LocalLibraryScreen(nav) }
             composable("calendar") { MonthAgendaScreen(nav) }

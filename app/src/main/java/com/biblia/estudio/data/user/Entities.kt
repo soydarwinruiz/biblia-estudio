@@ -101,7 +101,13 @@ data class Study(
     // Homilética
     val proposition: String = "", val purpose: String = "", val outline: String = "", val illustrations: String = "",
     val sermonApplication: String = "", val conclusion: String = "",
-    val created: Long = System.currentTimeMillis(), val updated: Long = System.currentTimeMillis()
+    val created: Long = System.currentTimeMillis(), val updated: Long = System.currentTimeMillis(),
+    // Organización e historial local (v7).
+    @ColumnInfo(defaultValue = "''") val series: String = "",
+    @ColumnInfo(defaultValue = "0") val archived: Boolean = false,
+    @ColumnInfo(defaultValue = "''") val historyJson: String = "",
+    @ColumnInfo(defaultValue = "''") val sermonPlace: String = "",
+    @ColumnInfo(defaultValue = "''") val sermonDate: String = ""
 )
 
 /** Reflexión escrita por el usuario para una lección. */

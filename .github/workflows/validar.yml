@@ -33,5 +33,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: informes-android
-          path: app/build/reports/tests/
+          path: |
+            app/build/reports/tests/
+            app/schemas/
           if-no-files-found: ignore
