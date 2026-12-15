@@ -45,7 +45,7 @@ private fun fold(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).repla
 /** Resultado de búsqueda en datos personales o notas de estudio. */
 private data class OtherHit(val overline: String, val text: String, val ref: PassageRef?, val route: String?)
 
-private val SCOPES = listOf("Biblia", "Notas MacArthur", "Mis notas y diario")
+private val SCOPES = listOf("Biblia", "Notas MacArthur", "Mis notas y diario", "Todo")
 
 @Composable
 fun SearchScreen(nav: NavController, settings: AppSettings, initialQuery: String = "") {
@@ -54,44 +54,59 @@ fun SearchScreen(nav: NavController, settings: AppSettings, initialQuery: String
     var version by rememberSaveable { mutableStateOf<String?>(settings.version) }
     var testament by rememberSaveable { mutableStateOf<String?>(null) }
     var exact by rememberSaveable { mutableStateOf(false) }
+    var boolean by rememberSaveable { mutableStateOf(false) }
+    var book by rememberSaveable { mutableStateOf<Int?>(null) }
+    var pickBook by remember { mutableStateOf(false) }
+    var hasMore by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<String?>(null) }
     var where by rememberSaveable { mutableIntStateOf(0) }
     var results by remember { mutableStateOf<List<SearchHit>?>(null) }
     var others by remember { mutableStateOf<List<OtherHit>?>(null) }
     var refHit by remember { mutableStateOf<PassageRef?>(null) }
     val recent by c.settings.recentSearches.collectAsState(initial = emptyList())
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    suspend fun search(remember: Boolean = true) {
-        if (query.isBlank()) { results = null; others = null; refHit = null; return }
-        refHit = c.refParser?.parseQuery(query)
-        when (where) {
-            0 -> { results = c.content.search(query, version, testament, null, exact = exact); others = null }
-            1 -> {
-                results = null
-                others = c.content.notesMentioning(query.trim(), 100).map { n -> OtherHit(c.content.label(n.ref), n.text, n.ref, null) }
-            }
-            else -> {
-                results = null
-                val q = query.trim()
-                val notes = c.user.dao.searchNotes(q).map { n -> OtherHit("Nota · " + c.content.label(PassageRef(n.book, n.chapter, n.verse)), n.text, PassageRef(n.book, n.chapter, n.verse), null) }
-                val studies = c.user.dao.searchStudies(q).map { st -> OtherHit("Estudio · " + c.content.label(PassageRef(st.book, st.chapter, st.verse, st.chapterEnd, st.verseEnd)), st.title, null, "studyedit/${st.id}") }
-                val journal = c.user.dao.searchJournal(q).map { j -> OtherHit((if (j.kind == "prayer") "Oración" else "Diario"), j.title.ifBlank { j.text }, null, "journal/${j.id}?kind=${j.kind}") }
-                others = notes + studies + journal
-            }
-        }
-        if (remember) c.settings.addRecentSearch(query)
-    }
-    // Cada búsqueda nueva cancela la anterior, para que no la sobrescriba un resultado viejo.
     var searching by remember { mutableStateOf(false) }
-    fun run(remember: Boolean = true) {
+    var generation by remember { mutableIntStateOf(0) }
+    fun run(remember: Boolean = true, append: Boolean = false) {
         job?.cancel()
-        job = scope.launch { searching = true; try { search(remember) } finally { searching = false } }
+        val request = ++generation
+        val q = query.trim(); val v = version; val t = testament; val bk = book
+        val ex = exact; val op = boolean; val area = where
+        val previous = if (append) results.orEmpty() else emptyList()
+        if (!append) { results = null; others = null; refHit = null; hasMore = false }
+        failure = null
+        if (q.isBlank()) { searching = false; return }
+        searching = true
+        job = scope.launch {
+            try {
+                val parsed = if (!append) c.refParser?.parseQuery(q)?.takeIf { c.content.validRef(it) } else null
+                val page = if (area == 0 || area == 3) c.content.search(q, v, t, bk, limit = 101, exact = ex, offset = previous.size, boolean = op && !ex) else null
+                val found: List<OtherHit>? = if (!append && area != 0) buildList<OtherHit> {
+                    if (area == 1 || area == 3) addAll(c.content.notesMentioning(q, 100).map { n -> OtherHit("Comentario · " + c.content.label(n.ref), n.text, n.ref, null) })
+                    if (area == 2 || area == 3) {
+                        addAll(c.user.dao.searchNotes(q).map { n -> OtherHit("Nota · " + c.content.label(PassageRef(n.book, n.chapter, n.verse)), n.text, PassageRef(n.book, n.chapter, n.verse), null) })
+                        addAll(c.user.dao.searchStudies(q).map { st -> OtherHit("Estudio · " + c.content.label(PassageRef(st.book, st.chapter, st.verse, st.chapterEnd, st.verseEnd)), st.title, null, "studyedit/${st.id}") })
+                        addAll(c.user.dao.searchJournal(q).filter { it.kind in listOf("prayer", "journal", "event") }.map { j -> OtherHit(if (j.kind == "prayer") "Oración" else if (j.kind == "event") "Agenda" else "Diario", j.title.ifBlank { j.text }, null, "journal/${j.id}?kind=${j.kind}") })
+                    }
+                    if (area == 3) addAll(c.content.dictionarySearch(q, null).take(30).map { OtherHit("Diccionario · " + it.term, it.definition, null, "dict/${it.id}") })
+                } else null
+                if (generation != request) return@launch
+                if (!append) { refHit = parsed; others = found }
+                results = page?.let { previous + it.take(100) }
+                hasMore = (page?.size ?: 0) > 100
+                if (remember && !append) c.settings.addRecentSearch(q)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { if (generation == request) failure = "No se pudo buscar. Revisa los términos y vuelve a intentar." }
+            finally { if (generation == request) searching = false }
+        }
     }
     // Buscar mientras se escribe: 0,45 s después de la última tecla (a partir de 3 letras)
     var typed by remember { mutableStateOf(false) }
     LaunchedEffect(query) {
         if (!typed) return@LaunchedEffect
+        job?.cancel(); generation++; searching = false
+        results = null; others = null; refHit = null; hasMore = false; failure = null
         if (query.trim().length >= 3) { kotlinx.coroutines.delay(450); run(remember = false) }
-        else if (query.isBlank()) { job?.cancel(); results = null; others = null; refHit = null }
     }
     LaunchedEffect(Unit) { if (initialQuery.isNotBlank()) run() }
     Scaffold(topBar = { BackTopBar("Buscar", { nav.popBackStack() }) }) { pad ->
@@ -104,14 +119,19 @@ fun SearchScreen(nav: NavController, settings: AppSettings, initialQuery: String
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp)) {
                 SCOPES.forEachIndexed { i, label -> FilterChip(where == i, { where = i; run() }, { Text(label) }, Modifier.padding(end = 6.dp)) }
             }
-            if (where == 0) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp)) {
-                FilterChip(exact, { exact = !exact; run() }, { Text("Frase exacta") }, Modifier.padding(end = 12.dp))
+            if (where == 0 || where == 3) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp)) {
+                FilterChip(exact, { exact = !exact; if (exact) boolean = false; run() }, { Text("Frase exacta") }, Modifier.padding(end = 6.dp))
+                FilterChip(boolean, { boolean = !boolean; if (boolean) exact = false; run() }, { Text("AND / OR / NOT") }, Modifier.padding(end = 6.dp))
+                FilterChip(book != null, { pickBook = true }, { Text(book?.let { c.content.book(it).name } ?: "Filtrar libro") }, Modifier.padding(end = 6.dp))
+                if (book != null) AssistChip(onClick = { book = null; run() }, label = { Text("Quitar libro") }, modifier = Modifier.padding(end = 6.dp))
                 FilterChip(testament == null, { testament = null; run() }, { Text("Toda la Biblia") }, Modifier.padding(end = 6.dp))
                 FilterChip(testament == "AT", { testament = "AT"; run() }, { Text("AT") }, Modifier.padding(end = 6.dp))
                 FilterChip(testament == "NT", { testament = "NT"; run() }, { Text("NT") }, Modifier.padding(end = 12.dp))
                 FilterChip(version == null, { version = null; run() }, { Text("Todas las versiones") }, Modifier.padding(end = 6.dp))
                 c.content.versions.forEach { v -> FilterChip(version == v.id, { version = v.id; run() }, { Text(v.id) }, Modifier.padding(end = 6.dp)) }
             }
+            if (boolean) Text("Escribe operadores en mayúscula: fe AND esperanza, gracia OR misericordia, fe NOT temor.", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
+            failure?.let { Text(it, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error) }
             val r = results
             val o = others
             val words = query.trim().split(Regex("\\s+")).filter { it.length > 1 }.map { fold(it) }
@@ -132,8 +152,8 @@ fun SearchScreen(nav: NavController, settings: AppSettings, initialQuery: String
                     HorizontalDivider()
                 } }
                 if (r != null) {
-                    item { Text("${r.size}${if (r.size >= 300) "+" else ""} resultado${if (r.size == 1) "" else "s"}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(16.dp, 4.dp)) }
-                    if (r.isEmpty() && refHit == null) item { EmptyState(Icons.Filled.Search, "Sin resultados", "Prueba con otras palabras. La búsqueda no distingue acentos.") }
+                    item { Text((if (where == 3) "Biblia · " else "") + "${r.size}${if (hasMore) "+" else ""} resultado${if (r.size == 1) "" else "s"}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(16.dp, 4.dp)) }
+                    if (r.isEmpty() && refHit == null && where != 3) item { EmptyState(Icons.Filled.Search, "Sin resultados", "Prueba con otras palabras. La búsqueda no distingue acentos.") }
                     items(r) { h ->
                         ListItem(
                             overlineContent = { Text("${c.content.book(h.book).name} ${h.chapter}:${h.verse} · ${h.version}") },
@@ -141,6 +161,7 @@ fun SearchScreen(nav: NavController, settings: AppSettings, initialQuery: String
                             modifier = Modifier.clickable { nav.openRef(PassageRef(h.book, h.chapter, h.verse)) }
                         )
                     }
+                    if (hasMore) item { OutlinedButton(onClick = { run(remember = false, append = true) }, enabled = !searching, modifier = Modifier.fillMaxWidth().padding(16.dp)) { Text("Cargar más resultados") } }
                 }
                 if (o != null) {
                     item { Text("${o.size} resultado${if (o.size == 1) "" else "s"}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(16.dp, 4.dp)) }
@@ -155,6 +176,9 @@ fun SearchScreen(nav: NavController, settings: AppSettings, initialQuery: String
                 }
             }
         }
+    }
+    if (pickBook) BookChapterPickerBooksOnly(c.content.books, { pickBook = false }) { selected ->
+        book = selected; testament = null; pickBook = false; run()
     }
 }
 

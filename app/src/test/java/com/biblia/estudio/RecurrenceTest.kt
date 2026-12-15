@@ -52,7 +52,9 @@ class RecurrenceTest {
         assertEquals("FREQ=WEEKLY;INTERVAL=2", Recurrence.rrule("biweekly", t(2026, 11, 29), 0, z))
         assertEquals("FREQ=MONTHLY;BYDAY=1MO", Recurrence.rrule("monthly_nth", t(2026, 12, 7), 0, z))
         assertEquals("FREQ=MONTHLY;BYDAY=-1FR", Recurrence.rrule("monthly_nth", t(2027, 1, 29), 0, z))
-        assertEquals("FREQ=DAILY;UNTIL=20261204T050000Z", Recurrence.rrule("daily", t(2026, 12, 1), t(2026, 12, 3, 0), z))
+        assertEquals("FREQ=DAILY;UNTIL=20261204T045959Z", Recurrence.rrule("daily", t(2026, 12, 1), t(2026, 12, 3, 0), z))
         assertNull(Recurrence.rrule("", t(2026, 12, 1), 0, z))
+        assertEquals("FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1", Recurrence.rrule("monthly", t(2027, 1, 31), 0, z))
+        assertEquals(LocalDate.of(2028, 2, 29), dates(Recurrence.occurrences(t(2028, 1, 31), "monthly", 0, t(2028, 2, 1), t(2028, 2, 29, 23), zone = z)).single())
     }
 }

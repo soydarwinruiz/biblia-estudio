@@ -67,6 +67,36 @@ fun SettingsScreen(nav: NavController, s: AppSettings) {
         }
     }
     var pendingImport by remember { mutableStateOf<android.net.Uri?>(null) }
+    var canRecover by remember { mutableStateOf(com.biblia.estudio.work.BackupRecovery.exists(ctx)) }
+    var recoveryConfirm by remember { mutableStateOf(false) }
+    var importBusy by remember { mutableStateOf(false) }
+    var mergeImport by remember { mutableStateOf(true) }
+    fun restoreFrom(uri: android.net.Uri, merge: Boolean) {
+        if (importBusy) return
+        importBusy = true
+        scope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)?.use { stream ->
+                    val buffer = ByteArray(8192)
+                    val out = java.io.ByteArrayOutputStream()
+                    while (true) {
+                        val n = stream.read(buffer)
+                        if (n < 0) break
+                        require(out.size() + n <= 32 * 1024 * 1024) { "Respaldo demasiado grande" }
+                        out.write(buffer, 0, n)
+                    }
+                    out.toByteArray().decodeToString()
+                } } ?: error("No se pudo leer")
+                c.user.importJson(text, merge = merge) { previous -> com.biblia.estudio.work.BackupRecovery.save(ctx, previous) }
+                canRecover = true
+                runCatching { com.biblia.estudio.work.EventReminders.rescheduleAll(ctx.applicationContext) }
+                Toast.makeText(ctx, if (merge) "Datos fusionados" else "Respaldo restaurado", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                canRecover = com.biblia.estudio.work.BackupRecovery.exists(ctx)
+                Toast.makeText(ctx, "No se pudo importar: ${e.message}", Toast.LENGTH_LONG).show()
+            } finally { importBusy = false }
+        }
+    }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> pendingImport = uri }
     var timePicker by remember { mutableStateOf(false) }
 
@@ -145,9 +175,11 @@ fun SettingsScreen(nav: NavController, s: AppSettings) {
             Row(Modifier.padding(16.dp)) {
                 Button(onClick = { exportLauncher.launch("codice-vivo-respaldo-${LocalDate.now()}.json") }) { Text("Exportar") }
                 Spacer(Modifier.width(12.dp))
-                OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) }) { Text("Importar") }
+                OutlinedButton(onClick = { mergeImport = true; importLauncher.launch(arrayOf("application/json", "*/*")) }, enabled = !importBusy) { Text("Importar") }
             }
 
+            if (importBusy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+            if (canRecover) TextButton(onClick = { recoveryConfirm = true }, enabled = !importBusy, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Recuperar estado anterior a la importación") }
             SectionHeader("Respaldo automático")
             Text("Guarda una copia de tus datos cada día o cada semana en una carpeta que elijas (por ejemplo, una carpeta que sincronice otra app o una tarjeta SD). Se conservan las últimas ${AutoBackup.KEEP} copias.",
                 Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
@@ -175,6 +207,14 @@ fun SettingsScreen(nav: NavController, s: AppSettings) {
             }
             Text("Además, Android incluye tus datos (no la Biblia) en la copia de seguridad de Google del teléfono si la tienes activada.",
                 Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+
+            SectionHeader("Privacidad")
+            SwitchRow("Proteger la app al abrirla", s.appLock) { value ->
+                val keyguard = ctx.getSystemService(android.app.KeyguardManager::class.java)
+                if (value && keyguard?.isDeviceSecure != true) Toast.makeText(ctx, "Configura primero el PIN, patrón o contraseña del teléfono.", Toast.LENGTH_LONG).show()
+                else set { it.copy(appLock = value) }
+            }
+            Text("Usa la credencial del dispositivo al iniciar Códice vivo y bloquea capturas mientras está activo. No cifra los archivos exportados ni sustituye el bloqueo del teléfono.", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
 
             SectionHeader("Actualizaciones")
             SwitchRow("Avisarme cuando haya una versión nueva", s.updateCheck) { v -> set { it.copy(updateCheck = v) } }
@@ -212,21 +252,39 @@ fun SettingsScreen(nav: NavController, s: AppSettings) {
             dismissButton = { TextButton(onClick = { timePicker = false }) { Text("Cancelar") } })
     }
     pendingImport?.let { uri ->
-        AlertDialog(onDismissRequest = { pendingImport = null }, title = { Text("¿Restaurar respaldo?") },
-            text = { Text("Se reemplazarán todos tus datos personales actuales por los del archivo.") },
-            confirmButton = { TextButton(onClick = {
-                pendingImport = null
-                scope.launch {
-                    try {
-                        val text = withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } } ?: error("No se pudo leer")
-                        c.user.importJson(text)
-                        runCatching { com.biblia.estudio.work.EventReminders.rescheduleAll(ctx.applicationContext) }
-                        Toast.makeText(ctx, "Respaldo restaurado", Toast.LENGTH_SHORT).show()
-                    } catch (e: Exception) { Toast.makeText(ctx, "Archivo no válido: ${e.message}", Toast.LENGTH_LONG).show() }
+        AlertDialog(onDismissRequest = { pendingImport = null }, title = { Text("Importar respaldo") },
+            text = {
+                Column {
+                    Text("Se guardará una copia privada de los datos actuales antes de importar.")
+                    Row(Modifier.clickable { mergeImport = true }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = mergeImport, onClick = { mergeImport = true })
+                        Text("Fusionar: conservar mis datos actuales y agregar los del archivo. En conflictos únicos prevalece el dato local.")
+                    }
+                    Row(Modifier.clickable { mergeImport = false }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        RadioButton(selected = !mergeImport, onClick = { mergeImport = false })
+                        Text("Reemplazar: restaurar exactamente el archivo.")
+                    }
                 }
-            }) { Text("Restaurar") } },
+            },
+            confirmButton = { TextButton(onClick = { pendingImport = null; restoreFrom(uri, mergeImport) }) { Text("Importar") } },
             dismissButton = { TextButton(onClick = { pendingImport = null }) { Text("Cancelar") } })
     }
+    if (recoveryConfirm) AlertDialog(onDismissRequest = { recoveryConfirm = false },
+        title = { Text("¿Recuperar el estado anterior?") },
+        text = { Text("Reemplaza el estado actual por el que tenías justo antes de importar. Exporta primero una copia si has realizado cambios después.") },
+        confirmButton = { TextButton(onClick = {
+            recoveryConfirm = false; importBusy = true
+            scope.launch {
+                try {
+                    val previous = com.biblia.estudio.work.BackupRecovery.read(ctx)
+                    c.user.importJson(previous)
+                    runCatching { com.biblia.estudio.work.EventReminders.rescheduleAll(ctx.applicationContext) }
+                    Toast.makeText(ctx, "Estado anterior recuperado", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) { Toast.makeText(ctx, "No se pudo recuperar: ${e.message}", Toast.LENGTH_LONG).show() }
+                finally { importBusy = false }
+            }
+        }) { Text("Recuperar") } },
+        dismissButton = { TextButton(onClick = { recoveryConfirm = false }) { Text("Cancelar") } })
 }
 
 @Composable

@@ -89,6 +89,7 @@ fun JournalScreen(nav: NavController, initialTab: Int = 0) {
                 Tab(tab == 1, { tab = 1 }, text = { Text("Oración") }, icon = { Icon(Icons.Filled.VolunteerActivism, null) })
                 Tab(tab == 2, { tab = 2 }, text = { Text("Diario") }, icon = { Icon(Icons.Filled.EditNote, null) })
             }
+            if (tab == 0) OutlinedButton(onClick = { nav.navigate("calendar") }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) { Text("Ver calendario mensual") }
             val list = entries ?: return@Column
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
                 if (tab == 0) {
@@ -136,7 +137,7 @@ private fun isToday(t: Long) = java.time.Instant.ofEpochMilli(t).atZone(java.tim
 
 /** Repeticiones de las actividades entre [from] y [to], ordenadas: (actividad, fecha). */
 fun upcomingOccurrences(events: List<JournalEntry>, from: Long, to: Long): List<Pair<JournalEntry, Long>> =
-    events.flatMap { e -> Recurrence.occurrences(e.eventAt, e.repeatRule, e.repeatUntil, from, to, 30).map { e to it } }.sortedBy { it.second }
+    events.flatMap { e -> Recurrence.occurrences(e.eventAt, e.repeatRule, e.repeatUntil, from, to, 60).map { e to it } }.sortedBy { it.second }
 
 @Composable
 fun EventRow(e: JournalEntry, faded: Boolean = false, at: Long = e.eventAt, onClick: () -> Unit) {

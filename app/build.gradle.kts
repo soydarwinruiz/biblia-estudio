@@ -28,8 +28,8 @@ android {
         // 28 (Android 9): necesario para la rotación de la clave de firma (APK Signature Scheme v3)
         minSdk = 28
         targetSdk = 35
-        versionCode = 22
-        versionName = "1.9.11"
+        versionCode = 23
+        versionName = "2.0.0-rc.1"
     }
     signingConfigs {
         // Clave propia y estable: permite instalar actualizaciones sin desinstalar.
@@ -69,6 +69,7 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.systemProperty("roborazzi.test.record", "true")
+            it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
             it.maxHeapSize = "3g"
         }
     }

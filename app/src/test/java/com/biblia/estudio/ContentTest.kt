@@ -186,4 +186,35 @@ class ContentTest {
         val strict = content.search("manera amo tal", "RVR1960", null, null, exact = true)
         assertTrue(loose.size > strict.size)
     }
+
+    @Test fun paginatedSearchAndReferenceLimits() = runBlocking {
+        c.init()
+        val content = c.content
+        val a = content.search("dios", "RVR1960", null, null, limit = 10)
+        val b = content.search("dios", "RVR1960", null, null, limit = 10, offset = 10)
+        assertEquals(10, a.size)
+        assertEquals(10, b.size)
+        assertEquals(20, (a+b).distinct().size)
+        val onlyJohn = content.search("dios", "RVR1960", null, 43, limit = 20)
+        assertTrue(onlyJohn.isNotEmpty())
+        assertTrue(onlyJohn.all { it.book == 43 })
+        assertTrue(content.validRef(com.biblia.estudio.data.content.PassageRef(43, 3, 16)))
+        assertFalse(content.validRef(com.biblia.estudio.data.content.PassageRef(43, 99, 16)))
+        assertFalse(content.validRef(com.biblia.estudio.data.content.PassageRef(43, 3, 999)))
+    }
+
+    @Test fun pausedPlansKeepProgressAndResume() = runBlocking {
+        c.init()
+        val user = c.user
+        user.enroll(2)
+        user.markPlanDay(2, 1, true)
+        user.pausePlan(2)
+        assertEquals(false, user.dao.enrollment(2)?.active)
+        assertEquals(1, user.dao.dumpPlanDays().count { it.planId == 2 })
+        user.enroll(2)
+        assertEquals(true, user.dao.enrollment(2)?.active)
+        assertEquals(com.biblia.estudio.data.user.today() - 1, user.dao.enrollment(2)?.startDay)
+        user.markPlanDay(2, 1, false)
+        assertFalse(user.markPlanDay(2, 1, true))
+    }
 }

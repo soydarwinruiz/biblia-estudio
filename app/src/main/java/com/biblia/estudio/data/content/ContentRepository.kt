@@ -46,8 +46,20 @@ class ContentRepository(private val context: Context) {
                         }
                     }
                 }
-                file.delete(); tmp.renameTo(file)
-                prefs.edit().putInt("version", CONTENT_VERSION).apply()
+                // Validar la nueva base antes de reemplazar la copia utilizable.
+                SQLiteDatabase.openDatabase(tmp.path, null, SQLiteDatabase.OPEN_READONLY).use { candidate ->
+                    candidate.rawQuery("PRAGMA quick_check", null).use { cursor ->
+                        check(cursor.moveToFirst() && cursor.getString(0) == "ok") { "La biblioteca bíblica está dañada" }
+                    }
+                    for (table in listOf("books", "versions", "verses", "verses_fts")) {
+                        candidate.rawQuery("SELECT 1 FROM $table LIMIT 1", null).use { cursor ->
+                            check(cursor.moveToFirst()) { "Biblioteca incompleta: $table" }
+                        }
+                    }
+                }
+                java.nio.file.Files.move(tmp.toPath(), file.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                check(prefs.edit().putInt("version", CONTENT_VERSION).commit()) { "No se pudo guardar la versión de contenido" }
             }
             val d = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
             db = d
@@ -124,14 +136,21 @@ class ContentRepository(private val context: Context) {
     }
 
     /** Construye la consulta FTS: palabras con prefijo (todas deben aparecer) o una frase exacta. */
-    fun ftsQuery(query: String, exact: Boolean): String {
-        val words = query.trim().split(Regex("\\s+")).map { it.replace(Regex("[\"*():^-]"), "") }.filter { it.isNotBlank() }
-        if (words.isEmpty()) return ""
-        return if (exact) "\"" + words.joinToString(" ") + "\"" else words.joinToString(" ") { "$it*" }
+    fun ftsQuery(query: String, exact: Boolean, boolean: Boolean = false): String =
+        com.biblia.estudio.domain.SearchQuery.build(query, exact, boolean)
+
+    /** Comprueba límites canónicos antes de abrir una referencia introducida por el usuario. */
+    suspend fun validRef(ref: PassageRef): Boolean {
+        val bk = books.firstOrNull { it.id == ref.book } ?: return false
+        if (ref.chapter !in 1..bk.chapters || ref.chapterEnd !in ref.chapter..bk.chapters) return false
+        if (ref.verse < 0 || ref.verseEnd < 0) return false
+        if (ref.verse > 0 && ref.verse > verseCount(ref.book, ref.chapter)) return false
+        if (ref.verseEnd > 0 && ref.verseEnd > verseCount(ref.book, ref.chapterEnd)) return false
+        return ref.chapter != ref.chapterEnd || ref.verseEnd == 0 || ref.verseEnd >= ref.verse
     }
 
-    suspend fun search(query: String, version: String?, testament: String?, book: Int?, limit: Int = 300, exact: Boolean = false): List<SearchHit> = io {
-        val q = ftsQuery(query, exact)
+    suspend fun search(query: String, version: String?, testament: String?, book: Int?, limit: Int = 300, exact: Boolean = false, offset: Int = 0, boolean: Boolean = false): List<SearchHit> = io {
+        val q = ftsQuery(query, exact, boolean)
         if (q.isBlank()) return@io emptyList()
         // CROSS JOIN obliga a SQLite a usar primero el índice de texto: sin él recorría todos los versículos
         // de la versión y evaluaba MATCH en cada uno (segundos en vez de milisegundos).
@@ -140,7 +159,8 @@ class ContentRepository(private val context: Context) {
         if (version != null) { sb.append(" AND v.version=?"); args.add(version) }
         if (testament != null) { sb.append(if (testament == "AT") " AND v.book<=39" else " AND v.book>=40") }
         if (book != null) { sb.append(" AND v.book=?"); args.add(book) }
-        sb.append(" ORDER BY v.book,v.chapter,v.verse LIMIT $limit")
+        sb.append(" ORDER BY v.book,v.chapter,v.verse,v.version,v.id LIMIT ? OFFSET ?")
+        args.add(limit.coerceIn(1, 1000)); args.add(offset.coerceAtLeast(0))
         d.list(sb.toString(), *args.toTypedArray()) { SearchHit(it.getString(0), it.getInt(1), it.getInt(2), it.getInt(3), it.getString(4)) }
     }
 

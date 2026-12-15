@@ -60,6 +60,8 @@ data class AppSettings(
     val userName: String = "",
     /** Ya vio el recorrido de bienvenida (versión 1.9). */
     val tourSeen: Boolean = false,
+    /** Bloqueo opcional al abrir la app con la credencial del dispositivo. */
+    val appLock: Boolean = false,
 )
 
 data class ReadingPosition(val book: Int = 43, val chapter: Int = 1)
@@ -94,6 +96,7 @@ class SettingsRepository(private val context: Context) {
         val todayCollapsed = stringPreferencesKey("today_collapsed")
         val userName = stringPreferencesKey("user_name")
         val tourSeen = booleanPreferencesKey("tour_seen")
+        val appLock = booleanPreferencesKey("app_lock")
         // Antiguas: la posición vivía aquí (se migra a «state»).
         val lastBook = intPreferencesKey("last_book")
         val lastChapter = intPreferencesKey("last_chapter")
@@ -138,6 +141,7 @@ class SettingsRepository(private val context: Context) {
         todayCollapsed = this[K.todayCollapsed] ?: "",
         userName = this[K.userName] ?: "",
         tourSeen = this[K.tourSeen] ?: false,
+        appLock = this[K.appLock] ?: false,
     )
 
     suspend fun current(): AppSettings = settings.first()
@@ -154,7 +158,7 @@ class SettingsRepository(private val context: Context) {
             p[K.ttsLocale] = s.ttsLocale; p[K.ttsRate] = s.ttsRate; p[K.audioContinue] = s.audioContinue
             p[K.autoBackupUri] = s.autoBackupUri; p[K.autoBackupDays] = s.autoBackupDays; p[K.onboarded] = s.onboarded; p[K.updateCheck] = s.updateCheck
             p[K.keepScreenOn] = s.keepScreenOn; p[K.immersiveReader] = s.immersiveReader; p[K.todayCollapsed] = s.todayCollapsed
-            p[K.userName] = s.userName; p[K.tourSeen] = s.tourSeen
+            p[K.userName] = s.userName; p[K.tourSeen] = s.tourSeen; p[K.appLock] = s.appLock
         }
     }
 

@@ -59,7 +59,7 @@ object Recurrence {
      */
     fun occurrences(startMillis: Long, rule: String, until: Long, from: Long, to: Long, max: Int = 60, zone: ZoneId = ZoneId.systemDefault()): List<Long> {
         val start = Instant.ofEpochMilli(startMillis).atZone(zone).toLocalDateTime()
-        if (rule.isBlank()) return if (startMillis in from..to) listOf(startMillis) else emptyList()
+        if (rule.isBlank() || rule !in RULES) return if (startMillis in from..to && max > 0) listOf(startMillis) else emptyList()
         val untilEnd = if (until > 0) Instant.ofEpochMilli(until).atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1 else Long.MAX_VALUE
         val last = minOf(to, untilEnd)
         // Saltar rápido hasta cerca de «from»
@@ -87,12 +87,13 @@ object Recurrence {
             "daily" -> "FREQ=DAILY"
             "weekly" -> "FREQ=WEEKLY"
             "biweekly" -> "FREQ=WEEKLY;INTERVAL=2"
-            "monthly" -> "FREQ=MONTHLY"
+            "monthly" -> if (d.dayOfMonth <= 28) "FREQ=MONTHLY;BYMONTHDAY=${d.dayOfMonth}"
+                else "FREQ=MONTHLY;BYMONTHDAY=" + (28..d.dayOfMonth).joinToString(",") + ";BYSETPOS=-1"
             "monthly_nth" -> "FREQ=MONTHLY;BYDAY=${nth(d)}$day"
             else -> return null
         }
         if (until <= 0) return base
-        val u = Instant.ofEpochMilli(until).atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().atZone(ZoneId.of("UTC"))
+        val u = Instant.ofEpochMilli(until).atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().minusSeconds(1).atZone(ZoneId.of("UTC"))
         return base + ";UNTIL=%04d%02d%02dT%02d%02d%02dZ".format(u.year, u.monthValue, u.dayOfMonth, u.hour, u.minute, u.second)
     }
 }

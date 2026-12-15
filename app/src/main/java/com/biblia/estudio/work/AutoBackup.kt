@@ -38,13 +38,22 @@ object AutoBackup {
         require(s.autoBackupUri.isNotBlank()) { "No hay carpeta de respaldo elegida" }
         val dir = DocumentFile.fromTreeUri(context, Uri.parse(s.autoBackupUri)) ?: error("No se puede abrir la carpeta")
         require(dir.canWrite()) { "Sin permiso para escribir en la carpeta" }
-        val name = "$PREFIX${LocalDate.now()}.json"
-        dir.findFile(name)?.delete()
-        val file = dir.createFile("application/json", name) ?: error("No se pudo crear el archivo")
+        val name = "$PREFIX${LocalDate.now()}-${System.currentTimeMillis()}.json"
         val json = c.user.exportJson()
-        context.contentResolver.openOutputStream(file.uri)?.use { it.write(json.toByteArray()) } ?: error("No se pudo escribir")
-        // Borrar los más antiguos
-        dir.listFiles().filter { it.name?.startsWith(PREFIX) == true }.sortedByDescending { it.name }.drop(KEEP).forEach { it.delete() }
+        val bytes = json.toByteArray()
+        val file = dir.createFile("application/json", name) ?: error("No se pudo crear el archivo")
+        try {
+            context.contentResolver.openOutputStream(file.uri, "wt")?.use { it.write(bytes); it.flush() } ?: error("No se pudo escribir")
+            val saved = context.contentResolver.openInputStream(file.uri)?.use { it.readBytes() } ?: error("No se pudo comprobar la copia")
+            require(saved.contentEquals(bytes)) { "La copia no coincide con los datos originales" }
+            c.user.parseBackup(saved.decodeToString())
+        } catch (e: Exception) {
+            file.delete()
+            throw e
+        }
+        // Solo después de comprobar el archivo nuevo, retirar copias anteriores.
+        dir.listFiles().filter { it.name?.startsWith(PREFIX) == true && it.name?.endsWith(".json") == true }
+            .sortedByDescending { it.name }.drop(KEEP).forEach { it.delete() }
         c.settings.setLastAutoBackup(System.currentTimeMillis())
         name
     }
