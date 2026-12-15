@@ -17,7 +17,7 @@ on:
   push:
     tags: ["publicar/v*"]
     branches: [main]
-    paths: [".github/release-requests/android-2.0.0-rc.1.md"]
+    paths: [".github/release-requests/android-2.0.0.md"]
   workflow_dispatch:
     inputs:
       notas:
@@ -67,8 +67,8 @@ jobs:
           code=$(grep -oP 'versionCode\s*=\s*\K\d+' app/build.gradle.kts)
           name=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
           if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ]; then
-            if [ "$GITHUB_REF_NAME" != "main" ] || [ "$name" != "2.0.0-rc.1" ] || [ "$code" != "23" ] || [ ! -s ".github/release-requests/android-2.0.0-rc.1.md" ]; then
-              echo "::error::La solicitud explícita de publicación no coincide con la versión candidata."
+            if [ "$GITHUB_REF_NAME" != "main" ] || [ "$name" != "2.0.0" ] || [ "$code" != "24" ] || [ ! -s ".github/release-requests/android-2.0.0.md" ]; then
+              echo "::error::La solicitud explícita de publicación no coincide con la versión estable."
               exit 1
             fi
           fi
@@ -205,7 +205,7 @@ jobs:
           NAME: ${{ steps.version.outputs.name }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ]; then
-            NOTAS=$(cat ".github/release-requests/android-2.0.0-rc.1.md")
+            NOTAS=$(cat ".github/release-requests/android-2.0.0.md")
           elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
             NOTAS=$(git for-each-ref --format='%(contents)' "$GITHUB_REF")
             if [ -z "$NOTAS" ]; then
@@ -232,6 +232,8 @@ jobs:
             '{versionCode: $code, versionName: $name, url: $url, notes: $notes}' > android-version.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add android-version.json
-          git commit -m "android-version.json: $NAME"
+          schema="app/schemas/com.biblia.estudio.data.user.UserDatabase/7.json"
+          test -s "$schema" || { echo "::error::No se generó el esquema 7 de Room."; exit 1; }
+          git add android-version.json "$schema"
+          git commit -m "android-version.json: $NAME y esquema Room 7"
           git push origin HEAD:main

@@ -1,8 +1,8 @@
 # Códice vivo — Biblia de estudio (Android)
 
-## Candidato 2.0.0-rc.1 (Android)
+## Versión 2.0.0 (Android)
 
-Incluye protección y fusión de respaldos, pausa de planes, búsqueda paginada con filtro por libro y operadores, pantalla de herramientas, academia introductoria, conexiones, mesa de estudio adaptativa, cronología y lugares, calendario mensual, proyectos y series de estudio, archivo, historial local de hasta ocho revisiones, plantillas y exportación Markdown, modo predicación, atlas esquemático y bloqueo al iniciar con la credencial del dispositivo. Biblioteca modular local: [formato de importación](docs/modulos-android.md). El visor Strong/interlineal requiere módulos legítimos aportados por el usuario; no incluye un corpus lingüístico nuevo. La compilación de prueba se obtiene de Actions; no equivale a una Release firmada. La distribución pública exige verificar derechos de los contenidos.
+Incluye protección y fusión de respaldos, pausa de planes, búsqueda paginada con filtro por libro y operadores, pantalla de herramientas, academia introductoria, conexiones, mesa de estudio adaptativa, cronología y lugares, calendario mensual, proyectos y series de estudio, archivo, historial local de hasta ocho revisiones, plantillas y exportación Markdown, modo predicación, atlas esquemático y bloqueo al iniciar con la credencial del dispositivo. Biblioteca modular local: [formato de importación](docs/modulos-android.md). El visor Strong/interlineal requiere módulos legítimos aportados por el usuario; no incluye un corpus lingüístico nuevo. Las versiones estables se publican únicamente tras completar las pruebas automáticas y verificar el certificado de firma. Desde Ajustes se puede buscar y descargar la actualización sin depender de la notificación. La distribución pública exige verificar derechos de los contenidos.
 
 **Autor: Danruz**
 

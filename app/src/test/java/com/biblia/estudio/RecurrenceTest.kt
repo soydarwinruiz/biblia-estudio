@@ -57,4 +57,11 @@ class RecurrenceTest {
         assertEquals("FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1", Recurrence.rrule("monthly", t(2027, 1, 31), 0, z))
         assertEquals(LocalDate.of(2028, 2, 29), dates(Recurrence.occurrences(t(2028, 1, 31), "monthly", 0, t(2028, 2, 1), t(2028, 2, 29, 23), zone = z)).single())
     }
+
+    @Test fun distantMonthlyOccurrencesDoNotSkipMonths() {
+        val start = t(2020, 1, 31)
+        val result = Recurrence.occurrences(start, "monthly", 0, t(2036, 2, 1, 0), t(2036, 3, 31, 23), zone = z)
+        assertEquals(listOf(LocalDate.of(2036, 2, 29), LocalDate.of(2036, 3, 31)), dates(result))
+        assertEquals(t(2036, 2, 29), Recurrence.next(start, "monthly", 0, t(2036, 2, 1), z))
+    }
 }

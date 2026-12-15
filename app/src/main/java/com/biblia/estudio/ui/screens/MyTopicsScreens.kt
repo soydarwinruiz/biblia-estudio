@@ -67,7 +67,7 @@ fun MyTopicsScreen(nav: NavController, settings: AppSettings) {
     val tags by c.user.dao.tags().collectAsState(initial = emptyList())
     val highlights by c.user.dao.allHighlights().collectAsState(initial = emptyList())
     val notes by c.user.dao.allNotes().collectAsState(initial = emptyList())
-    val bookmarks by c.user.dao.bookmarks().collectAsState(initial = emptyList())
+    val bookmarks by remember(c) { c.user.dao.bookmarks() }.collectAsState(initial = emptyList())
     var editTopic by remember { mutableStateOf<UserTopic?>(null) }
     var newTag by remember { mutableStateOf(false) }
     var colorFilter by remember { mutableStateOf<Int?>(null) }
@@ -85,7 +85,8 @@ fun MyTopicsScreen(nav: NavController, settings: AppSettings) {
     ) { pad ->
         Column(Modifier.padding(pad)) {
             ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) { MINE_TABS.forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) } }
-            LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
+            // Cada pestaña inicia su propia lista: no hereda la posición de scroll de otra sección.
+            key(tab) { LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
                 when (tab) {
                     0 -> {
                         if (topics.isEmpty()) item { EmptyState(Icons.Filled.FolderSpecial, "Agrupa versículos por tema", "Crea temas como «Fe», «Oración» o «Promesas de Dios» y agrega versículos desde el lector.") }
@@ -136,7 +137,7 @@ fun MyTopicsScreen(nav: NavController, settings: AppSettings) {
                         }
                     }
                 }
-            }
+            } }
         }
     }
     editTopic?.let { t -> TopicEditDialog(t, onDismiss = { editTopic = null }) }

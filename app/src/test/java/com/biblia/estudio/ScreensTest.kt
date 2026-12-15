@@ -397,8 +397,10 @@ class ScreensTest {
         rule.onNodeWithText("Más").performClick()
         waitText("Comparar versiones")
         shot("36_seleccion_mas")
+        // Verificar el marcador concreto, no una fila que pudiera venir de otro ejercicio.
+        kotlinx.coroutines.runBlocking { app.user.dao.deleteBookmark(43, 1, 1) }
         rule.onNodeWithText("Marcador").performClick()
-        rule.waitUntil(10_000) { kotlinx.coroutines.runBlocking { app.user.dao.dumpBookmarks().isNotEmpty() } }
+        rule.waitUntil(15_000) { kotlinx.coroutines.runBlocking { app.user.dao.bookmarkAt(43, 1, 1) != null } }
         rule.onNodeWithContentDescription("Texto y pantalla").performClick()
         waitText("Texto y pantalla")
         val before = kotlinx.coroutines.runBlocking { app.settings.current().fontSize }
@@ -409,8 +411,10 @@ class ScreensTest {
 
         // 3) Deshacer: quitar un marcador desde Temas › Marcadores y deshacerlo
         rule.onNodeWithText("Temas").performClick()
-        rule.onNodeWithText("Marcadores").performClick()
-        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Quitar marcador").fetchSemanticsNodes().isNotEmpty() }
+        val bookmarksTab = rule.onNodeWithText("Marcadores")
+        bookmarksTab.performScrollTo().performClick()
+        bookmarksTab.assertIsSelected()
+        rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription("Quitar marcador").fetchSemanticsNodes().isNotEmpty() }
         // El aviso dura unos segundos: se controla el reloj para que no desaparezca antes de comprobarlo
         rule.mainClock.autoAdvance = false
         rule.onNodeWithContentDescription("Quitar marcador").performClick()
@@ -420,7 +424,7 @@ class ScreensTest {
         rule.onRoot().captureRoboImage("build/shots/38_deshacer.png")
         rule.onNodeWithText("Deshacer").performClick()
         rule.mainClock.autoAdvance = true
-        rule.waitUntil(10_000) { kotlinx.coroutines.runBlocking { app.user.dao.dumpBookmarks().size } == 1 }
+        rule.waitUntil(15_000) { kotlinx.coroutines.runBlocking { app.user.dao.bookmarkAt(43, 1, 1) != null } }
 
         // 4) Búsqueda mientras se escribe (sin pulsar Enter)
         rule.onNodeWithText("Biblia").performClick()

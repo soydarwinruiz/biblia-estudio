@@ -66,6 +66,8 @@ fun SettingsScreen(nav: NavController, s: AppSettings) {
             Toast.makeText(ctx, "Respaldo guardado", Toast.LENGTH_SHORT).show()
         }
     }
+    var updateInfo by remember { mutableStateOf<com.biblia.estudio.work.UpdateCheck.Info?>(null) }
+    var updateBusy by remember { mutableStateOf(false) }
     var pendingImport by remember { mutableStateOf<android.net.Uri?>(null) }
     var canRecover by remember { mutableStateOf(com.biblia.estudio.work.BackupRecovery.exists(ctx)) }
     var recoveryConfirm by remember { mutableStateOf(false) }
@@ -222,15 +224,17 @@ fun SettingsScreen(nav: NavController, s: AppSettings) {
                 Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
             Row(Modifier.padding(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 OutlinedButton(onClick = {
+                    updateBusy = true
                     scope.launch {
-                        val msg = try {
+                        try {
                             val info = com.biblia.estudio.work.UpdateCheck.check(ctx.applicationContext, notify = false)
-                            if (info != null) { com.biblia.estudio.work.UpdateCheck.notifyUpdate(ctx.applicationContext, info); "Hay una versión nueva: ${info.versionName}" }
-                            else "Tienes la versión más reciente"
-                        } catch (e: Exception) { "No se pudo comprobar (¿sin conexión?)" }
-                        Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+                            if (info != null) updateInfo = info
+                            else Toast.makeText(ctx, "Tienes la versión más reciente", Toast.LENGTH_LONG).show()
+                        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (e: Exception) { Toast.makeText(ctx, "No se pudo comprobar la actualización. Revisa tu conexión.", Toast.LENGTH_LONG).show() }
+                        finally { updateBusy = false }
                     }
-                }) { Text("Buscar ahora") }
+                }, enabled = !updateBusy) { Text(if (updateBusy) "Buscando…" else "Buscar ahora") }
                 Spacer(Modifier.width(12.dp))
                 Text("Versión instalada: " + com.biblia.estudio.work.UpdateCheck.currentVersion(ctx).second, style = MaterialTheme.typography.bodySmall)
             }
@@ -251,6 +255,16 @@ fun SettingsScreen(nav: NavController, s: AppSettings) {
             confirmButton = { TextButton(onClick = { set { it.copy(notifyHour = state.hour, notifyMinute = state.minute) }; timePicker = false }) { Text("Aceptar") } },
             dismissButton = { TextButton(onClick = { timePicker = false }) { Text("Cancelar") } })
     }
+    updateInfo?.let { info -> AlertDialog(onDismissRequest = { updateInfo = null }, title = { Text("Nueva versión: ${info.versionName}") },
+        text = { Column(Modifier.heightIn(max = 350.dp).verticalScroll(rememberScrollState())) {
+            Text("Exporta un respaldo antes de actualizar. No desinstales la app actual.")
+            if (info.notes.isNotBlank()) Text(info.notes, Modifier.padding(top = 12.dp))
+        } },
+        confirmButton = { TextButton(onClick = {
+            try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(info.url))); updateInfo = null }
+            catch (e: Exception) { Toast.makeText(ctx, "No se pudo abrir la descarga.", Toast.LENGTH_LONG).show() }
+        }) { Text("Descargar APK") } },
+        dismissButton = { TextButton(onClick = { updateInfo = null }) { Text("Más tarde") } }) }
     pendingImport?.let { uri ->
         AlertDialog(onDismissRequest = { pendingImport = null }, title = { Text("Importar respaldo") },
             text = {

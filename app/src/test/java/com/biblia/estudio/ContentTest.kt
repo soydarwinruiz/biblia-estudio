@@ -171,6 +171,8 @@ class ContentTest {
         val i = com.biblia.estudio.work.UpdateCheck.parse("""{"versionCode": 8, "versionName": "1.6", "url": "https://x/y.apk", "notes": "Novedades"}""")!!
         assertEquals(8L, i.versionCode); assertEquals("1.6", i.versionName); assertEquals("https://x/y.apk", i.url)
         assertEquals(null, com.biblia.estudio.work.UpdateCheck.parse("<html>404</html>"))
+        assertNull(com.biblia.estudio.work.UpdateCheck.parse("""{"versionCode":24,"versionName":"2.0.0","url":"http://x/app.apk"}"""))
+        assertNull(com.biblia.estudio.work.UpdateCheck.parse("""{"versionCode":0,"versionName":"2.0.0","url":"https://x/app.apk"}"""))
         val web = java.io.File("/home/user/codice-vivo-web/public/android-version.json")
         if (web.exists()) assertEquals(8L, com.biblia.estudio.work.UpdateCheck.parse(web.readText())!!.versionCode)
     }
@@ -216,5 +218,18 @@ class ContentTest {
         assertEquals(com.biblia.estudio.data.user.today() - 1, user.dao.enrollment(2)?.startDay)
         user.markPlanDay(2, 1, false)
         assertFalse(user.markPlanDay(2, 1, true))
+    }
+
+    @Test fun bookmarkToggleReadsCurrentDatabaseState() = runBlocking {
+        c.init()
+        val user = c.user
+        user.dao.deleteBookmark(43, 1, 1)
+        assertNull(user.toggleBookmark(43, 1, 1))
+        assertNotNull(user.dao.bookmarkAt(43, 1, 1))
+        val previous = user.toggleBookmark(43, 1, 1)
+        assertNotNull(previous)
+        assertNull(user.dao.bookmarkAt(43, 1, 1))
+        user.dao.addBookmark(requireNotNull(previous))
+        assertNotNull(user.dao.bookmarkAt(43, 1, 1))
     }
 }

@@ -38,7 +38,12 @@ object UpdateCheck {
 
     fun parse(json: String): Info? = runCatching {
         val o = JSONObject(json)
-        Info(o.getLong("versionCode"), o.optString("versionName"), o.getString("url"), o.optString("notes"))
+        val code = o.getLong("versionCode")
+        val name = o.optString("versionName")
+        val url = o.getString("url")
+        val uri = java.net.URI(url)
+        require(code > 0 && name.isNotBlank() && uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null && uri.path.endsWith(".apk"))
+        Info(code, name, url, o.optString("notes"))
     }.getOrNull()
 
     fun currentVersion(context: Context): Pair<Long, String> {
@@ -59,7 +64,11 @@ object UpdateCheck {
         val con = URL(URL_VERSION).openConnection() as HttpURLConnection
         try {
             con.connectTimeout = 10_000; con.readTimeout = 10_000; con.useCaches = false
-            if (con.responseCode != 200) null else parse(con.inputStream.bufferedReader().readText())
+            check(con.responseCode == 200) { "No se pudo consultar el servidor de actualizaciones" }
+            val info = parse(con.inputStream.bufferedReader().use { it.readText() }) ?: error("El archivo de actualización no es válido")
+            val expected = "https://github.com/soydarwinruiz/biblia-estudio/releases/download/"
+            check(info.url.startsWith(expected) && java.net.URI(info.url).path.startsWith("/soydarwinruiz/biblia-estudio/releases/download/")) { "Origen de actualización no válido" }
+            info
         } finally { con.disconnect() }
     }
 

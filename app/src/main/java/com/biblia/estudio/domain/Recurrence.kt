@@ -62,9 +62,14 @@ object Recurrence {
         if (rule.isBlank() || rule !in RULES) return if (startMillis in from..to && max > 0) listOf(startMillis) else emptyList()
         val untilEnd = if (until > 0) Instant.ofEpochMilli(until).atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1 else Long.MAX_VALUE
         val last = minOf(to, untilEnd)
-        // Saltar rápido hasta cerca de «from»
-        val approxStep = when (rule) { "daily" -> 1L; "weekly" -> 7L; "biweekly" -> 14L; else -> 28L } * 86_400_000L
-        var k = if (from > startMillis) ((from - startMillis) / approxStep - 2).coerceAtLeast(0) else 0
+        // Calcular la distancia en calendario local. Usar meses de 28 días
+        // adelanta indebidamente el índice para eventos creados hace años.
+        val fromDate = Instant.ofEpochMilli(from).atZone(zone).toLocalDate()
+        val startDate = start.toLocalDate()
+        val days = java.time.temporal.ChronoUnit.DAYS.between(startDate, fromDate)
+        val months = java.time.temporal.ChronoUnit.MONTHS.between(java.time.YearMonth.from(startDate), java.time.YearMonth.from(fromDate))
+        val distance = when (rule) { "daily" -> days; "weekly" -> days / 7; "biweekly" -> days / 14; else -> months }
+        var k = (distance - 1).coerceAtLeast(0)
         val out = ArrayList<Long>()
         while (out.size < max) {
             val t = occurrence(start, rule, k).atZone(zone).toInstant().toEpochMilli()

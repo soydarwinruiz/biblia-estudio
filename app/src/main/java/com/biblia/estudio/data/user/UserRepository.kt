@@ -35,6 +35,14 @@ class UserRepository(private val db: UserDatabase) {
     val dao = db.dao()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
+    /** La decisión de añadir o quitar se toma de Room, no del Flow de la pantalla. */
+    suspend fun toggleBookmark(book: Int, chapter: Int, verse: Int): Bookmark? = db.withTransaction {
+        val previous = dao.bookmarkAt(book, chapter, verse)
+        if (previous == null) dao.addBookmark(Bookmark(book = book, chapter = chapter, verse = verse))
+        else dao.deleteBookmark(book, chapter, verse)
+        previous
+    }
+
     suspend fun addPoints(points: Int, day: Long = today()) {
         val cur = dao.activityDay(day)
         dao.upsertActivity(ActivityDay(day, (cur?.points ?: 0) + points))
@@ -184,8 +192,10 @@ class UserRepository(private val db: UserDatabase) {
 
     fun parseBackup(text: String): Backup = json.decodeFromString(Backup.serializer(), text).also {
         require(it.app == "BibliaEstudio" && it.version in 1..3) { "Formato de respaldo no compatible" }
-        require(it.topicVerses.all { verse -> it.topics.any { topic -> topic.id == verse.topicId } }) { "Hay temas sin referencia válida" }
-        require(it.tagVerses.all { verse -> it.tags.any { tag -> tag.id == verse.tagId } }) { "Hay etiquetas sin referencia válida" }
+        val topics = it.topics.map { topic -> topic.id }.toHashSet()
+        val tags = it.tags.map { tag -> tag.id }.toHashSet()
+        require(it.topicVerses.all { verse -> verse.topicId in topics }) { "Hay temas sin referencia válida" }
+        require(it.tagVerses.all { verse -> verse.tagId in tags }) { "Hay etiquetas sin referencia válida" }
     }
 
     /** Transacción única: copia previa, fusión opcional y restauración atómica. */

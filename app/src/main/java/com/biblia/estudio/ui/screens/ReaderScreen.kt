@@ -399,12 +399,8 @@ fun ReaderScreen(nav: NavController, settings: AppSettings, argBook: Int, argCha
                         }
                         "bookmark" -> scope.launch {
                             val v = selVerses.first()
-                            if (key(selBook, selChapter, v) in bmSet) {
-                                val old = c.user.dao.bookmarkAt(selBook, selChapter, v)
-                                c.user.dao.deleteBookmark(selBook, selChapter, v)
-                                if (old != null) com.biblia.estudio.ui.components.Undo.offer("Marcador quitado") { c.user.dao.addBookmark(old) }
-                            }
-                            else c.user.dao.addBookmark(com.biblia.estudio.data.user.Bookmark(book = selBook, chapter = selChapter, verse = v))
+                            val old = c.user.toggleBookmark(selBook, selChapter, v)
+                            if (old != null) com.biblia.estudio.ui.components.Undo.offer("Marcador quitado") { c.user.dao.addBookmark(old) }
                             selection = emptySet()
                         }
                         "clear" -> selection = emptySet()
