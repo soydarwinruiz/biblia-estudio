@@ -1,6 +1,6 @@
 {
-  "versionCode": 22,
-  "versionName": "1.9.11",
-  "url": "https://github.com/soydarwinruiz/biblia-estudio/releases/download/v1.9.11/codice-vivo-1.9.11.apk",
-  "notes": "El selector identifica el capítulo que estás leyendo. Las opciones para abrir el capítulo completo y volver a capítulos quedan juntas y visibles al recorrer listas largas de versículos."
+  "versionCode": 23,
+  "versionName": "2.0.0-rc.1",
+  "url": "https://github.com/soydarwinruiz/biblia-estudio/releases/download/v2.0.0-rc.1/codice-vivo-2.0.0-rc.1.apk",
+  "notes": "Versión preliminar 2.0 para Android: respaldos recuperables, planes en pausa, búsqueda avanzada, mesa de estudio, academia introductoria, cronología, atlas esquemático, biblioteca local, series e historial de estudios, modo predicación y calendario mensual. Exporta un respaldo antes de instalar. Actualiza sin desinstalar. Candidato para pruebas en dispositivos reales; una validación paralela presentó un fallo de interfaz."
 }
