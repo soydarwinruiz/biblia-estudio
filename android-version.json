@@ -1,6 +1,8 @@
 {
-  "versionCode": 24,
-  "versionName": "2.0.0",
-  "url": "https://github.com/soydarwinruiz/biblia-estudio/releases/download/v2.0.0/codice-vivo-2.0.0.apk",
-  "notes": "Códice vivo 2.0.0 estable para Android. Actualización de la candidata 2.0.0-rc.1 (código 24).\n\n• Correcciones en marcadores y su recuperación, calendario mensual a largo plazo, búsqueda y descarga manual de actualizaciones, y comprobación de respaldos.\n• Conserva las mejoras de 2.0: respaldos recuperables, planes de lectura en pausa, búsqueda avanzada, mesa de estudio, academia introductoria, conexiones, cronología, atlas esquemático, biblioteca local, series e historial de estudios, modo predicación y privacidad.\n• Compatible con Android 9 o superior. El APK debe superar las pruebas y la verificación de firma antes de anunciarse.\n• Los recursos Strong e interlineales requieren módulos autorizados importados; no se añade un corpus nuevo. Exporta un respaldo antes de actualizar y no desinstales la versión anterior."
+  "versionCode": 25,
+  "versionName": "2.0.1",
+  "url": "https://github.com/soydarwinruiz/biblia-estudio/releases/download/v2.0.1/codice-vivo-2.0.1.apk",
+  "notes": "Códice vivo 2.0.1 — Android.\n\n• Actualizaciones dentro de la aplicación: desde Ajustes → Actualizaciones, o desde el aviso de una nueva versión, descarga el APK con progreso visible y verificación de tamaño, SHA-256, versión, paquete y firma.\n• La actualización abre directamente el instalador del sistema Android. En la primera ocasión puede ser necesario permitir instalar aplicaciones desde Códice vivo; siempre debes confirmar la instalación.\n• Se mantienen los datos, la identidad de la aplicación, la clave de firma y las funciones de Códice vivo 2.0.\n• La primera instalación de 2.0.1 desde 2.0.0 o versiones anteriores utiliza el sistema de actualización antiguo. A partir de 2.0.1, las siguientes actualizaciones se descargan dentro de Códice vivo.\n• Exporta un respaldo antes de actualizar. Android 9 o superior.",
+  "size": 55581166,
+  "sha256": "bd0d9b246780e0b5baecb609fb499c8c092ad3e6f6e027f98de167bd4f4c60c3"
 }
