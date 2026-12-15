@@ -46,8 +46,20 @@ class ContentRepository(private val context: Context) {
                         }
                     }
                 }
-                file.delete(); tmp.renameTo(file)
-                prefs.edit().putInt("version", CONTENT_VERSION).apply()
+                // Validar la nueva base antes de reemplazar la copia utilizable.
+                SQLiteDatabase.openDatabase(tmp.path, null, SQLiteDatabase.OPEN_READONLY).use { candidate ->
+                    candidate.rawQuery("PRAGMA quick_check", null).use { cursor ->
+                        check(cursor.moveToFirst() && cursor.getString(0) == "ok") { "La biblioteca bíblica está dañada" }
+                    }
+                    for (table in listOf("books", "versions", "verses", "verses_fts")) {
+                        candidate.rawQuery("SELECT 1 FROM $table LIMIT 1", null).use { cursor ->
+                            check(cursor.moveToFirst()) { "Biblioteca incompleta: $table" }
+                        }
+                    }
+                }
+                java.nio.file.Files.move(tmp.toPath(), file.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                check(prefs.edit().putInt("version", CONTENT_VERSION).commit()) { "No se pudo guardar la versión de contenido" }
             }
             val d = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
             db = d

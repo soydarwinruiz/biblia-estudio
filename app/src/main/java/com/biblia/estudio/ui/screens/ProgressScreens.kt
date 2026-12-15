@@ -43,7 +43,7 @@ fun ProgressScreen(nav: NavController) {
     val read by c.user.dao.chaptersRead().collectAsState(initial = emptyList())
     val activity by c.user.dao.activity().collectAsState(initial = emptyList())
     val quizDays by c.user.dao.quizDays().collectAsState(initial = emptyList())
-    val enrollments by c.user.dao.enrollments().collectAsState(initial = emptyList())
+    val enrollments by c.user.dao.allEnrollments().collectAsState(initial = emptyList())
     val highlights by c.user.dao.allHighlights().collectAsState(initial = emptyList())
     val notes by c.user.dao.allNotes().collectAsState(initial = emptyList())
     val topics by c.user.dao.topics().collectAsState(initial = emptyList())
@@ -107,11 +107,11 @@ fun ProgressScreen(nav: NavController) {
                             Text(p.description, style = MaterialTheme.typography.bodySmall)
                             if (enrolled != null) {
                                 LinearProgressIndicator(progress = { done.toFloat() / p.days }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
-                                Text("$done de ${p.days} días · día ${(today() - enrolled.startDay + 1).coerceAtMost(p.days.toLong())} del calendario", style = MaterialTheme.typography.labelSmall)
+                                Text("$done de ${p.days} días · " + if (enrolled.active) "día ${(today() - enrolled.startDay + 1).coerceIn(1, p.days.toLong())} del calendario" else "En pausa", style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     },
-                    trailingContent = { Text(if (enrolled != null) "Activo" else "${p.days} días", color = if (enrolled != null) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline) },
+                    trailingContent = { Text(if (enrolled?.active == true) "Activo" else if (enrolled != null) "En pausa" else "${p.days} días", color = if (enrolled != null) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline) },
                     modifier = Modifier.clickable { nav.navigate("plan/${p.id}") }
                 )
             }
@@ -165,11 +165,11 @@ fun PlanScreen(nav: NavController, id: Int) {
     val c = LocalContext.current.app; val scope = rememberCoroutineScope()
     val plan by produceState<Plan?>(null, id) { value = c.content.plans().firstOrNull { it.id == id } }
     val days by produceState(emptyList<List<Reading>>(), id) { value = c.content.planDays(id) }
-    val enrollments by c.user.dao.enrollments().collectAsState(initial = emptyList())
+    val enrollments by c.user.dao.allEnrollments().collectAsState(initial = emptyList())
     val done by c.user.dao.planDaysDone(id).collectAsState(initial = emptyList())
     val enrolled = enrollments.firstOrNull { it.planId == id }
     val doneSet = done.map { it.day }.toSet()
-    val currentDay = enrolled?.let { (today() - it.startDay + 1).toInt() } ?: 0
+    val currentDay = enrolled?.takeIf { it.active }?.let { (today() - it.startDay + 1).toInt() } ?: 0
     val listState = rememberLazyListState()
     var confirmLeave by remember { mutableStateOf(false) }
     LaunchedEffect(currentDay, days.size) { if (currentDay > 1 && days.isNotEmpty()) listState.scrollToItem((currentDay).coerceAtMost(days.size)) }
@@ -186,13 +186,15 @@ fun PlanScreen(nav: NavController, id: Int) {
                         Text("${doneSet.size} de ${p.days} días completados", style = MaterialTheme.typography.labelMedium)
                         // Si vas atrasado, el plan se puede reprogramar para que «hoy» sea el primer día pendiente.
                         val firstPending = (1..p.days).firstOrNull { it !in doneSet }
-                        if (firstPending != null && firstPending < currentDay) {
+                        if (enrolled.active && firstPending != null && firstPending < currentDay) {
                             Text("Vas ${currentDay - firstPending} día${if (currentDay - firstPending > 1) "s" else ""} atrasado.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp))
                             OutlinedButton(onClick = { scope.launch { c.user.dao.upsertEnrollment(enrolled.copy(startDay = today() - (firstPending - 1))) } }) {
                                 Text("Reprogramar: hoy = día $firstPending")
                             }
                         }
-                        TextButton(onClick = { confirmLeave = true }) { Text("Abandonar / reiniciar plan") }
+                        if (enrolled.active) OutlinedButton(onClick = { scope.launch { c.user.pausePlan(id) } }) { Text("Pausar / archivar plan") }
+                        else Button(onClick = { scope.launch { c.user.enroll(id) } }) { Text("Retomar sin perder progreso") }
+                        TextButton(onClick = { confirmLeave = true }) { Text("Reiniciar desde cero") }
                     }
                 }
             }
@@ -205,7 +207,7 @@ fun PlanScreen(nav: NavController, id: Int) {
                             if (enrolled == null) c.user.enroll(id)
                             c.user.markPlanDay(id, day, chk)
                             if (chk) readings.forEach { r -> (r.chapterStart..r.chapterEnd).forEach { ch -> c.user.dao.markRead(com.biblia.estudio.data.user.ChapterRead(r.book, ch)) } }
-                        } })
+                        } }, enabled = enrolled?.active != false)
                     },
                     overlineContent = { Text("Día $day" + if (isToday) " · HOY" else "", color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) },
                     headlineContent = {
@@ -216,7 +218,7 @@ fun PlanScreen(nav: NavController, id: Int) {
             }
         }
     }
-    if (confirmLeave) AlertDialog(onDismissRequest = { confirmLeave = false }, title = { Text("¿Abandonar el plan?") }, text = { Text("Se borrará el progreso de este plan (los capítulos leídos se conservan).") },
-        confirmButton = { TextButton(onClick = { scope.launch { c.user.leavePlan(id); confirmLeave = false } }) { Text("Abandonar") } },
+    if (confirmLeave) AlertDialog(onDismissRequest = { confirmLeave = false }, title = { Text("¿Reiniciar desde cero?") }, text = { Text("Se borrará el progreso de este plan (los capítulos leídos se conservan). Puedes pausarlo en lugar de reiniciarlo.") },
+        confirmButton = { TextButton(onClick = { scope.launch { c.user.leavePlan(id); confirmLeave = false } }) { Text("Reiniciar") } },
         dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text("Cancelar") } })
 }

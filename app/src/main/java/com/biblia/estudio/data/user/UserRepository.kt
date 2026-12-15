@@ -92,8 +92,23 @@ class UserRepository(private val db: UserDatabase) {
         return award("plan:$planId:$start:$day", Points.PLAN_DAY)
     }
 
-    suspend fun enroll(planId: Int) = dao.upsertEnrollment(PlanEnrollment(planId, today(), true))
-    suspend fun leavePlan(planId: Int) { dao.deleteEnrollment(planId); dao.clearPlanDays(planId) }
+    /** Pausar conserva todos los días; reanudar ajusta el calendario al primer día pendiente. */
+    suspend fun enroll(planId: Int) = db.withTransaction {
+        val previous = dao.enrollment(planId)
+        if (previous == null) dao.upsertEnrollment(PlanEnrollment(planId, today(), true))
+        else if (!previous.active) {
+            val done = dao.dumpPlanDays().filter { it.planId == planId }.map { it.day }.toSet()
+            val firstPending = generateSequence(1) { it + 1 }.first { it !in done }
+            dao.upsertEnrollment(previous.copy(active = true, startDay = today() - firstPending + 1))
+        }
+    }
+    suspend fun pausePlan(planId: Int) = db.withTransaction {
+        dao.enrollment(planId)?.let { dao.upsertEnrollment(it.copy(active = false)) }
+    }
+    /** Solo se invoca tras confirmación explícita de reinicio. */
+    suspend fun leavePlan(planId: Int) = db.withTransaction {
+        dao.deleteEnrollment(planId); dao.clearPlanDays(planId)
+    }
 
     suspend fun saveStudy(s: Study): Long {
         val now = System.currentTimeMillis()
@@ -152,26 +167,35 @@ class UserRepository(private val db: UserDatabase) {
         ranges.forEach { (s, e, col) -> dao.insertWordHighlight(WordHighlight(version = version, book = book, chapter = chapter, verse = verse, wordStart = s, wordEnd = e, color = col)) }
     }
 
-    suspend fun exportJson(): String = json.encodeToString(Backup.serializer(), Backup(
+    suspend fun exportJson(): String = db.withTransaction { json.encodeToString(Backup.serializer(), Backup(
         highlights = dao.dumpHighlights(), notes = dao.dumpNotes(), bookmarks = dao.dumpBookmarks(),
         topics = dao.dumpTopics(), topicVerses = dao.dumpTopicVerses(), tags = dao.dumpTags(), tagVerses = dao.dumpTagVerses(),
         chaptersRead = dao.dumpChaptersRead(), enrollments = dao.dumpEnrollments(), planDays = dao.dumpPlanDays(),
         activity = dao.dumpActivity(), quizDays = dao.dumpQuizDays(), devotional = dao.dumpDevotional(), studies = dao.dumpStudies(),
         reflections = dao.dumpReflections(), memory = dao.dumpMemory(), wordHighlights = dao.dumpWordHighlights(),
         journal = dao.dumpJournal(), awards = dao.dumpAwards(), quizSeen = dao.dumpQuizSeen()
-    ))
+    )) }
 
-    /** Restaura un respaldo reemplazando todos los datos personales. */
-    suspend fun importJson(text: String): Int {
-        val b = json.decodeFromString(Backup.serializer(), text)
-        db.withTransaction {
+    fun parseBackup(text: String): Backup = json.decodeFromString(Backup.serializer(), text).also {
+        require(it.app == "BibliaEstudio" && it.version in 1..3) { "Formato de respaldo no compatible" }
+        require(it.topicVerses.all { verse -> it.topics.any { topic -> topic.id == verse.topicId } }) { "Hay temas sin referencia válida" }
+        require(it.tagVerses.all { verse -> it.tags.any { tag -> tag.id == verse.tagId } }) { "Hay etiquetas sin referencia válida" }
+    }
+
+    /** Transacción única: copia previa, fusión opcional y restauración atómica. */
+    suspend fun importJson(text: String, merge: Boolean = false, before: (suspend (String) -> Unit)? = null): Int {
+        val incoming = parseBackup(text)
+        return db.withTransaction {
+            val previous = if (merge || before != null) exportJson() else null
+            if (previous != null) before?.invoke(previous)
+            val b = if (merge) mergeBackups(parseBackup(requireNotNull(previous)), incoming) else incoming
             db.clearAllTables()
             dao.insHighlights(b.highlights); dao.insNotes(b.notes); dao.insBookmarks(b.bookmarks)
             dao.insTopics(b.topics); dao.insTopicVerses(b.topicVerses); dao.insTags(b.tags); dao.insTagVerses(b.tagVerses)
             dao.insChaptersRead(b.chaptersRead); dao.insEnrollments(b.enrollments); dao.insPlanDays(b.planDays)
             dao.insActivity(b.activity); dao.insQuizDays(b.quizDays); dao.insDevotional(b.devotional); dao.insStudies(b.studies)
             dao.insReflections(b.reflections); dao.insMemory(b.memory); dao.insWordHighlights(b.wordHighlights); dao.insJournal(b.journal); dao.insAwards(b.awards); dao.insQuizSeen(b.quizSeen)
+            b.highlights.size + b.notes.size + b.topicVerses.size + b.studies.size
         }
-        return b.highlights.size + b.notes.size + b.topicVerses.size + b.studies.size
     }
 }

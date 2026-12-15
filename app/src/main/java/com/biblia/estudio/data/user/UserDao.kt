@@ -93,6 +93,7 @@ interface UserDao {
 
     // Planes
     @Query("SELECT * FROM plan_enrollments WHERE active=1") fun enrollments(): Flow<List<PlanEnrollment>>
+    @Query("SELECT * FROM plan_enrollments") fun allEnrollments(): Flow<List<PlanEnrollment>>
     @Upsert suspend fun upsertEnrollment(e: PlanEnrollment)
     @Query("SELECT * FROM plan_enrollments WHERE planId=:planId") suspend fun enrollment(planId: Int): PlanEnrollment?
     @Query("DELETE FROM plan_enrollments WHERE planId=:planId") suspend fun deleteEnrollment(planId: Int)

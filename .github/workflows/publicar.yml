@@ -83,6 +83,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PUBLICAR: ${{ github.event_name == 'push' || inputs.publicar }}
 
+      - name: Validar antes de firmar
+        run: ./gradlew --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process :app:assembleDebug :app:testDebugUnitTest
+
       - name: Preparar la clave de firma
         env:
           KS: ${{ secrets.CODICE_KEYSTORE_BASE64 }}
