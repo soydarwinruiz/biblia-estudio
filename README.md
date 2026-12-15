@@ -1,6 +1,10 @@
 # Códice vivo — Biblia de estudio (Android)
 
-## Versión 2.0.1 (Android)
+## Versión 2.0.2 (Android)
+
+**Conexiones bíblicas visuales.** Desde Biblia → seleccionar versículo → Más → Conexiones visuales, desde el menú del capítulo, Estudio o el editor de estudios. Explora el grafo paginado, zoom/desplazamiento, filtros por relación, vista de lista, vista previa, comparación, navegación a otro centro, copia y adición a estudios. Las referencias proceden de la biblioteca existente, coincidencias verificadas del índice temático, temas personales y una selección inicial editorial de paralelos, temas, citas, personajes, lugares y doctrinas. No es una base exhaustiva; las relaciones temáticas y las interpretaciones deben contrastarse con el contexto. No requiere Internet ni cambia el esquema de datos.
+
+### Funciones de 2.0 y actualizador interno
 
 Incluye protección y fusión de respaldos, pausa de planes, búsqueda paginada con filtro por libro y operadores, pantalla de herramientas, academia introductoria, conexiones, mesa de estudio adaptativa, cronología y lugares, calendario mensual, proyectos y series de estudio, archivo, historial local de hasta ocho revisiones, plantillas y exportación Markdown, modo predicación, atlas esquemático y bloqueo al iniciar con la credencial del dispositivo. Biblioteca modular local: [formato de importación](docs/modulos-android.md). El visor Strong/interlineal requiere módulos legítimos aportados por el usuario; no incluye un corpus lingüístico nuevo. Las versiones estables se publican únicamente tras completar las pruebas automáticas y verificar el certificado de firma. Desde Ajustes → Actualizaciones se puede buscar, descargar y verificar el APK sin navegador. La notificación abre esa pantalla; la instalación la confirma Android. La primera actualización a 2.0.1 desde una versión anterior conserva el mecanismo de esa versión. Las publicaciones posteriores incluyen tamaño y SHA-256 en android-version.json; la aplicación comprueba además el paquete, la versión y el certificado de firma. La descarga se cancela si se abandona la pantalla, y un APK completo verificado se reutiliza. La distribución pública exige verificar derechos de los contenidos.
 

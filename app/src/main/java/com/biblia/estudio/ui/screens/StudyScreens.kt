@@ -64,7 +64,7 @@ fun StudyHubScreen(nav: NavController) {
             item { HubItem(Icons.Filled.CastForEducation, "Lecciones", "Curso diario: panorama de la Biblia y doctrina") { nav.navigate("lessons") } }
             item { SectionHeader("Herramientas de estudio") }
             item { HubItem(Icons.Filled.School, "Academia bíblica", "Cursos breves con actividades y evaluación") { nav.navigate("academy") } }
-            item { HubItem(Icons.Filled.AccountTree, "Conexiones bíblicas", "Referencias cruzadas de un pasaje") { nav.navigate("connections") } }
+            item { HubItem(Icons.Filled.AccountTree, "Conexiones bíblicas visuales", "Explora referencias, temas y paralelos en un mapa interactivo") { nav.navigate("connections") } }
             item { HubItem(Icons.Filled.ViewColumn, "Mesa de estudio", "Comparar traducciones y notas en paneles adaptativos") { nav.navigate("parallel") } }
             item { HubItem(Icons.Filled.Timeline, "Cronología y lugares", "Panorama narrativo y lugares bíblicos") { nav.navigate("timeline") } }
             item { HubItem(Icons.Filled.LibraryBooks, "Biblioteca personal / Strong", "Importar recursos autorizados y consultar términos y texto interlineal") { nav.navigate("library") } }

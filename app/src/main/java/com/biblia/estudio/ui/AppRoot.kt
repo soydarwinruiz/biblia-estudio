@@ -66,6 +66,9 @@ fun refRoute(ref: PassageRef) = "reader?b=${ref.book}&c=${ref.chapter}&v=${ref.v
 
 fun NavController.openRef(ref: PassageRef) = navigate(refRoute(ref)) { launchSingleTop = true }
 
+fun NavController.openConnections(ref: PassageRef, studyId: Long = 0L) =
+    navigate("connections?b=${ref.book}&c=${ref.chapter}&v=${ref.verse}&ce=${ref.chapterEnd}&ve=${ref.verseEnd}&study=$studyId") { launchSingleTop = true }
+
 /** Abre una referencia desde el lector dejando el capítulo actual en la pila, para poder volver a él. */
 fun NavController.openRefFromReader(ref: PassageRef, fromLabel: String) =
     navigate(refRoute(ref) + "&from=" + android.net.Uri.encode(fromLabel))
@@ -140,7 +143,15 @@ fun AppRoot(settings: AppSettings, externalRoute: String? = null, onExternalCons
             composable("academy") { AcademyScreen(nav) }
             composable("timeline") { TimelineScreen(nav) }
             composable("atlas") { AtlasScreen(nav) }
-            composable("connections") { ConnectionsScreen(nav, LocalSettings.current) }
+            composable("connections?b={b}&c={c}&v={v}&ce={ce}&ve={ve}&study={study}",
+                arguments = listOf("b", "c", "v", "ce", "ve").map { k ->
+                    navArgument(k) { type = NavType.IntType; defaultValue = when (k) { "b" -> 43; "c", "ce" -> 3; else -> 16 } }
+                } + navArgument("study") { type = NavType.LongType; defaultValue = 0L }
+            ) { e ->
+                val args = requireNotNull(e.arguments)
+                ConnectionsGraphScreen(nav, LocalSettings.current,
+                    PassageRef(args.getInt("b"), args.getInt("c"), args.getInt("v"), args.getInt("ce"), args.getInt("ve")), args.getLong("study"))
+            }
             composable("library") { LocalLibraryScreen(nav) }
             composable("calendar") { MonthAgendaScreen(nav) }
             composable("sermon/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { e -> SermonScreen(nav, e.arguments!!.getLong("id")) }

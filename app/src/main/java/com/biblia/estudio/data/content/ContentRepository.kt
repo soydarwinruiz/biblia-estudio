@@ -131,6 +131,21 @@ class ContentRepository(private val context: Context) {
         d.list("SELECT refs FROM crossrefs WHERE book=? AND chapter=? AND verse=?", book, chapter, verse) { it.getString(0) }
     }
 
+    /** Referencias cruzadas registradas dentro del pasaje, no solo en su primer versículo. */
+    suspend fun crossRefsForRange(ref: PassageRef): List<Pair<Int, String>> = io {
+        val start = ref.chapter * 1000 + ref.verse
+        val end = ref.chapterEnd * 1000 + (if (ref.verseEnd == 0) 999 else ref.verseEnd)
+        d.list("SELECT chapter,refs FROM crossrefs WHERE book=? AND (chapter*1000+verse) BETWEEN ? AND ? ORDER BY chapter,verse LIMIT 200", ref.book, start, end) {
+            it.getInt(0) to it.getString(1)
+        }
+    }
+
+    /** Preselección textual; el explorador confirma libro, capítulo y versículos con RefParser. */
+    suspend fun indexConnectionCandidates(chapter: Int): List<Triple<Int, String, String>> = io {
+        d.list("SELECT t.id,t.name,e.text FROM topic_entries e JOIN topics t ON t.id=e.topic WHERE e.text LIKE ? OR e.text LIKE ? ORDER BY t.id,e.ord LIMIT 2500",
+            "%$chapter:%", "%$chapter.%") { Triple(it.getInt(0), it.getString(1), it.getString(2)) }
+    }
+
     suspend fun chaptersWithNotes(book: Int, chapter: Int): Set<Int> = io {
         d.list("SELECT verse, verse_end, chapter_end FROM study_notes WHERE book=? AND chapter=?", book, chapter) { it.getInt(0) }.toSet()
     }

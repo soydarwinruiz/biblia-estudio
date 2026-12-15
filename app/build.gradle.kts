@@ -28,8 +28,8 @@ android {
         // 28 (Android 9): necesario para la rotación de la clave de firma (APK Signature Scheme v3)
         minSdk = 28
         targetSdk = 35
-        versionCode = 25
-        versionName = "2.0.1"
+        versionCode = 26
+        versionName = "2.0.2"
     }
     signingConfigs {
         // Clave propia y estable: permite instalar actualizaciones sin desinstalar.

@@ -130,6 +130,14 @@ class UserRepository(private val db: UserDatabase) {
         }
     }
 
+    /** Agrega una conexión al estudio sin sustituir las referencias ya escritas. */
+    suspend fun appendStudyConnection(id: Long, line: String): Boolean = db.withTransaction {
+        val study = dao.study(id) ?: return@withTransaction false
+        if (study.crossReferences.lineSequence().any { it.trim() == line.trim() }) return@withTransaction true
+        saveStudy(study.copy(crossReferences = listOf(study.crossReferences.trimEnd(), line.trim()).filter { it.isNotBlank() }.joinToString("\n")))
+        true
+    }
+
     suspend fun createTopic(name: String, description: String, color: Int): Long =
         dao.insertTopic(UserTopic(name = name.trim(), description = description.trim(), color = color))
 

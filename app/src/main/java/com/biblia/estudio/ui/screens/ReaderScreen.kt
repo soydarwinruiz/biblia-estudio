@@ -77,6 +77,7 @@ import com.biblia.estudio.ui.components.RefPreviewDialog
 import com.biblia.estudio.ui.LocalReaderNavigationBarHeight
 import com.biblia.estudio.ui.ReaderBarsFadeMillis
 import com.biblia.estudio.ui.newStudy
+import com.biblia.estudio.ui.openConnections
 import com.biblia.estudio.ui.openRef
 import com.biblia.estudio.ui.openRefFromReader
 import com.biblia.estudio.ui.openPulpit
@@ -348,6 +349,8 @@ fun ReaderScreen(nav: NavController, settings: AppSettings, argBook: Int, argCha
                                 onClick = { overflow = false; nav.navigate("commentary/$book/$chapter") })
                             DropdownMenuItem(text = { Text("Introducción a ${bk.name}") }, leadingIcon = { Icon(Icons.Filled.Info, null) },
                                 onClick = { overflow = false; nav.navigate("intro/$book") })
+                            DropdownMenuItem(text = { Text("Conexiones visuales del capítulo") }, leadingIcon = { Icon(Icons.Filled.AccountTree, null) },
+                                onClick = { overflow = false; nav.openConnections(PassageRef(book, chapter)) })
                             DropdownMenuItem(text = { Text(if (readSet.contains(book * 1000 + chapter)) "Capítulo leído ✓" else "Marcar capítulo como leído") }, leadingIcon = { Icon(Icons.Filled.Done, null) },
                                 onClick = { overflow = false; scope.launch { if (c.user.markChapterRead(book, chapter, true)) Toast.makeText(ctx, "+10 puntos", Toast.LENGTH_SHORT).show() } })
                         }
@@ -380,6 +383,7 @@ fun ReaderScreen(nav: NavController, settings: AppSettings, argBook: Int, argCha
                         "words" -> sheet = "words"
                         "compare" -> nav.navigate("compare/$selBook/$selChapter/${selVerses.first()}")
                         "study" -> nav.newStudy(ref)
+                        "connections" -> { selection = emptySet(); nav.openConnections(ref) }
                         "pulpit" -> nav.openPulpit(ref)
                         "image" -> sheet = "image"
                         "journal" -> nav.navigate("journal/0?kind=prayer&b=$selBook&c=$selChapter&v=${selVerses.first()}")
@@ -710,6 +714,7 @@ private fun SelectionBar(count: Int, modifier: Modifier, onColor: (Int?) -> Unit
                         M(Icons.AutoMirrored.Filled.Label, "Etiqueta", "tag")
                         M(Icons.Filled.FormatColorText, "Resaltar palabras", "words")
                         M(Icons.Filled.CompareArrows, "Comparar versiones", "compare")
+                        M(Icons.Filled.AccountTree, "Conexiones visuales", "connections")
                         HorizontalDivider()
                         M(Icons.Filled.Psychology, "Memorizar", "memory")
                         M(Icons.Filled.VolunteerActivism, "Orar por esto", "journal")

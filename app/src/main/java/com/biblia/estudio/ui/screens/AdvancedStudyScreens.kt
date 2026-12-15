@@ -34,7 +34,7 @@ private data class QuickLink(val title: String, val detail: String, val route: S
 private val links = listOf(
     QuickLink("Mesa de estudio", "Dos traducciones y comentarios", "parallel"),
     QuickLink("Academia", "Cursos y evaluación", "academy"),
-    QuickLink("Conexiones", "Referencias cruzadas", "connections"),
+    QuickLink("Conexiones", "Mapa visual de pasajes", "connections"),
     QuickLink("Cronología y lugares", "Panorama bíblico", "timeline"),
     QuickLink("Atlas esquemático", "Ubicación aproximada de lugares", "atlas"),
     QuickLink("Biblioteca", "Recursos autorizados", "library"),
@@ -184,41 +184,6 @@ fun TimelineScreen(nav: NavController) {
                     items(places) { place -> ListItem(headlineContent = { Text(place.name) }, supportingContent = { Text(place.note) }, trailingContent = { TextButton(onClick = { nav.openRef(place.ref) }) { Text("Leer") } }) }
                     item { OutlinedButton(onClick = { nav.navigate("dictionary") }) { Text("Consultar todos los lugares del diccionario") } }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-fun ConnectionsScreen(nav: NavController, settings: AppSettings) {
-    val c = LocalContext.current.app
-    var raw by rememberSaveable { mutableStateOf("Juan 3:16") }
-    var ref by remember { mutableStateOf<PassageRef?>(PassageRef(43, 3, 16)) }
-    var message by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
-    val connections by produceState(emptyList<PassageRef>(), ref) {
-        value = emptyList()
-        val r = ref ?: return@produceState
-        value = c.content.crossRefs(r.book, r.chapter, maxOf(1, r.verse))
-            .flatMap { text -> c.refParser?.parse(text, r.book, r.chapter).orEmpty().map { it.ref } }
-            .distinct().filter { c.content.validRef(it) }
-    }
-    Scaffold(topBar = { BackTopBar("Conexiones bíblicas", { nav.popBackStack() }) }) { pad ->
-        LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
-                OutlinedTextField(raw, { raw = it }, Modifier.fillMaxWidth(), label = { Text("Referencia") }, singleLine = true)
-                Button(onClick = { scope.launch {
-                    val r = c.refParser?.parseQuery(raw)
-                    if (r != null && c.content.validRef(r)) { ref = r; message = "" } else message = "Referencia no válida."
-                } }) { Text("Explorar") }
-                if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
-                ref?.let { r -> TextButton(onClick = { nav.openRef(r) }) { Text(c.content.label(r)) } }
-                Text("Referencias cruzadas de la biblioteca incluida (${connections.size}). Las conexiones se consultan sin conexión.", style = MaterialTheme.typography.bodySmall)
-            }
-            if (connections.isEmpty()) item { Text("No hay referencias cruzadas registradas para este versículo.") }
-            items(connections) { r ->
-                val preview by produceState("", r, settings.version) { value = c.content.passageText(settings.version, r).take(300) }
-                ElevatedCard(onClick = { nav.openRef(r) }, modifier = Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp)) { Text(c.content.label(r), style = MaterialTheme.typography.titleMedium); Text(preview) } }
             }
         }
     }

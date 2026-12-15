@@ -17,7 +17,7 @@ on:
   push:
     tags: ["publicar/v*"]
     branches: [main]
-    paths: [".github/release-requests/android-2.0.1.md"]
+    paths: [".github/release-requests/android-2.0.2.md"]
   workflow_dispatch:
     inputs:
       notas:
@@ -67,7 +67,7 @@ jobs:
           code=$(grep -oP 'versionCode\s*=\s*\K\d+' app/build.gradle.kts)
           name=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
           if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ]; then
-            if [ "$GITHUB_REF_NAME" != "main" ] || [ "$name" != "2.0.1" ] || [ "$code" != "25" ] || [ ! -s ".github/release-requests/android-2.0.1.md" ]; then
+            if [ "$GITHUB_REF_NAME" != "main" ] || [ "$name" != "2.0.2" ] || [ "$code" != "26" ] || [ ! -s ".github/release-requests/android-2.0.2.md" ]; then
               echo "::error::La solicitud explícita de publicación no coincide con la versión estable."
               exit 1
             fi
@@ -205,7 +205,7 @@ jobs:
           NAME: ${{ steps.version.outputs.name }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ]; then
-            NOTAS=$(cat ".github/release-requests/android-2.0.1.md")
+            NOTAS=$(cat ".github/release-requests/android-2.0.2.md")
           elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
             NOTAS=$(git for-each-ref --format='%(contents)' "$GITHUB_REF")
             if [ -z "$NOTAS" ]; then

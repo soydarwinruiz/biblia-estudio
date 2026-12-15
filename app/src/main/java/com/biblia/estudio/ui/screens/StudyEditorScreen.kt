@@ -32,6 +32,7 @@ import com.biblia.estudio.ui.components.LinkedText
 import com.biblia.estudio.ui.components.Loading
 import com.biblia.estudio.ui.components.RefPreviewDialog
 import com.biblia.estudio.ui.openRef
+import com.biblia.estudio.ui.openConnections
 import com.biblia.estudio.ui.openPulpit
 import com.biblia.estudio.ui.theme.Serif
 import kotlinx.coroutines.launch
@@ -181,6 +182,7 @@ fun StudyEditorScreen(nav: NavController, settings: AppSettings, id: Long, initi
                         Guide("Hermenéutica: interpreta según el sentido literal, gramatical e histórico. La Escritura interpreta a la Escritura. Un significado, muchas aplicaciones. Cruza el puente: de lo que significó para ellos a lo que significa para nosotros.")
                         Field("Significado original", s.originalMeaning, "¿Qué significó para los destinatarios originales?") { v -> upd { it.copy(originalMeaning = v) } }
                         Field("Principio teológico universal", s.principle, "Verdad atemporal que enseña el pasaje") { v -> upd { it.copy(principle = v) } }
+                        OutlinedButton(onClick = { scope.launch { persist(); nav.openConnections(ref, savedId) } }) { Text("Explorar conexiones visuales") }
                         Field("Referencias cruzadas", s.crossReferences, "Otros textos que confirman o aclaran (p. ej. Ro. 5:1; Ef. 2:8)") { v -> upd { it.copy(crossReferences = v) } }
                         if (s.crossReferences.isNotBlank()) LinkedText(s.crossReferences, s.book, s.chapter, MaterialTheme.typography.bodyMedium, Modifier.padding(bottom = 8.dp)) { preview = it }
                         Field("Aplicación personal", s.application, "¿Qué creeré, cambiaré u obedeceré? Sé concreto.") { v -> upd { it.copy(application = v) } }

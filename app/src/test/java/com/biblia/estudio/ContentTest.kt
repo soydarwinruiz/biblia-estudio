@@ -238,4 +238,20 @@ class ContentTest {
         user.dao.addBookmark(requireNotNull(previous))
         assertNotNull(user.dao.bookmarkAt(43, 1, 1))
     }
+
+    @Test fun visualConnectionsUseOfflineSourcesAndAppendStudyWithoutOverwrite() = runBlocking {
+        c.init()
+        val anchor = PassageRef(43,1,1)
+        val topicId = c.user.createTopic("Conexiones de prueba", "", 0)
+        c.user.addToTopic(topicId,43,1,1,1)
+        c.user.addToTopic(topicId,19,23,1,1)
+        val links = com.biblia.estudio.domain.BibleConnections.load(c.content,c.user,requireNotNull(c.refParser),anchor)
+        assertTrue(links.any { it.evidence.source == "Mis temas" && it.target == PassageRef(19,23,1) })
+        assertTrue(links.any { it.evidence.kind == com.biblia.estudio.domain.ConnectionKind.THEME && it.target.book == 1 })
+        assertTrue(links.all { c.content.validRef(it.target) })
+        val id = c.user.saveStudy(com.biblia.estudio.data.user.Study(title="Conexiones",book=43,chapter=1,verse=1,chapterEnd=1,verseEnd=1,crossReferences="Referencia personal"))
+        assertTrue(c.user.appendStudyConnection(id,"Juan 1:1 ↔ Génesis 1:1"))
+        assertTrue(c.user.appendStudyConnection(id,"Juan 1:1 ↔ Génesis 1:1"))
+        assertEquals("Referencia personal\nJuan 1:1 ↔ Génesis 1:1",c.user.dao.study(id)?.crossReferences)
+    }
 }
