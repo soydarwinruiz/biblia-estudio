@@ -178,6 +178,7 @@ interface UserDao {
     // Puntos ya otorgados y preguntas vistas
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAward(a: PointAward): Long
     @Query("SELECT COUNT(*) FROM point_awards") suspend fun awardCount(): Int
+    @Query("SELECT COUNT(*) FROM point_awards WHERE key LIKE :pattern") suspend fun awardCountMatching(pattern: String): Int
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun markQuizSeen(x: List<QuizSeen>)
     @Query("SELECT id FROM quiz_seen WHERE day < :day") suspend fun quizSeenBefore(day: Long): List<Int>
     @Query("SELECT * FROM journal WHERE kind='event'") suspend fun allEvents(): List<JournalEntry>

@@ -84,11 +84,11 @@ class UserRepository(private val db: UserDatabase) {
 
     suspend fun practicePoints(correct: Int) = addPoints(correct * 2)
 
-    /** Marca un día del plan. Los puntos se dan una vez por día y por cada vez que se empieza el plan. */
+    /** Marca un día del plan. El premio permanece estable al pausar y reprogramar. */
     suspend fun markPlanDay(planId: Int, day: Int, done: Boolean): Boolean {
         if (!done) { dao.unmarkPlanDay(planId, day); return false }
         if (dao.markPlanDay(PlanDayDone(planId, day)) == -1L) return false
-        if (dao.dumpAwards().any { it.key.startsWith("plan:$planId:") && it.key.substringAfterLast(':') == day.toString() }) return false
+        if (dao.awardCountMatching("plan:$planId:%:$day") > 0) return false
         return award("plan:$planId:fixed:$day", Points.PLAN_DAY)
     }
 

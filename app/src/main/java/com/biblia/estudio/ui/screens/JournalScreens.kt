@@ -137,7 +137,7 @@ private fun isToday(t: Long) = java.time.Instant.ofEpochMilli(t).atZone(java.tim
 
 /** Repeticiones de las actividades entre [from] y [to], ordenadas: (actividad, fecha). */
 fun upcomingOccurrences(events: List<JournalEntry>, from: Long, to: Long): List<Pair<JournalEntry, Long>> =
-    events.flatMap { e -> Recurrence.occurrences(e.eventAt, e.repeatRule, e.repeatUntil, from, to, 30).map { e to it } }.sortedBy { it.second }
+    events.flatMap { e -> Recurrence.occurrences(e.eventAt, e.repeatRule, e.repeatUntil, from, to, 60).map { e to it } }.sortedBy { it.second }
 
 @Composable
 fun EventRow(e: JournalEntry, faded: Boolean = false, at: Long = e.eventAt, onClick: () -> Unit) {

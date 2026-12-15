@@ -241,11 +241,13 @@ fun ParallelWorkspaceScreen(nav: NavController, settings: AppSettings) {
                 c.content.versions.forEach { v -> FilterChip(v.id == second, { second = v.id }, { Text(v.id) }, Modifier.padding(end = 4.dp)) }
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                if (maxWidth >= 600.dp) {
+                val wide = maxWidth >= 600.dp
+                val threePane = maxWidth >= 950.dp
+                if (wide) {
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Column(Modifier.weight(1f)) { Text(settings.version, Modifier.padding(8.dp), style = MaterialTheme.typography.titleMedium); VersePane(left, nav, ref) }
                         Column(Modifier.weight(1f)) { Text(second, Modifier.padding(8.dp), style = MaterialTheme.typography.titleMedium); VersePane(right, nav, ref) }
-                        if (maxWidth >= 950.dp) Column(Modifier.weight(1f)) { Text("Notas de estudio", Modifier.padding(8.dp), style = MaterialTheme.typography.titleMedium); LazyColumn { items(notes) { n -> Text(n.text, Modifier.padding(8.dp)) } } }
+                        if (threePane) Column(Modifier.weight(1f)) { Text("Notas de estudio", Modifier.padding(8.dp), style = MaterialTheme.typography.titleMedium); LazyColumn { items(notes) { n -> Text(n.text, Modifier.padding(8.dp)) } } }
                     }
                 } else {
                     LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -284,7 +286,9 @@ fun MonthAgendaScreen(nav: NavController) {
     val zone = ZoneId.systemDefault()
     val first = month.atDay(1); val next = month.plusMonths(1).atDay(1)
     val occurrences = remember(events, month) {
-        upcomingOccurrences(events, first.atStartOfDay(zone).toInstant().toEpochMilli(), next.atStartOfDay(zone).toInstant().toEpochMilli() - 1)
+        events.flatMap { e -> com.biblia.estudio.domain.Recurrence.occurrences(e.eventAt, e.repeatRule, e.repeatUntil,
+            first.atStartOfDay(zone).toInstant().toEpochMilli(), next.atStartOfDay(zone).toInstant().toEpochMilli() - 1,
+            max = 32, zone = zone).map { e to it } }.sortedBy { it.second }
     }
     var chosen by rememberSaveable { mutableStateOf("") }
     val date = chosen.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.takeIf { YearMonth.from(it) == month } ?: first

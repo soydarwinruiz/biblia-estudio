@@ -47,6 +47,7 @@ fun StudyEditorScreen(nav: NavController, settings: AppSettings, id: Long, initi
     var dirty by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var shareMenu by remember { mutableStateOf(false) }
+    var templateDialog by remember { mutableStateOf(false) }
     LaunchedEffect(id) {
         study = if (id > 0) c.user.dao.study(id) else {
             val r = initialRef
@@ -162,6 +163,7 @@ fun StudyEditorScreen(nav: NavController, settings: AppSettings, id: Long, initi
                         Field("Aplicación personal", s.application, "¿Qué creeré, cambiaré u obedeceré? Sé concreto.") { v -> upd { it.copy(application = v) } }
                     }
                     4 -> {
+                        OutlinedButton(onClick = { templateDialog = true }) { Text("Plantillas de predicación") }
                         Guide("Homilética: convierte el estudio en un mensaje fiel al texto. Proposición clara, bosquejo que salga del pasaje, explicación, ilustración y aplicación, y una conclusión que apunte a Cristo.")
                         Field("Proposición (idea homilética)", s.proposition, "Una oración en presente, aplicable a los oyentes") { v -> upd { it.copy(proposition = v) } }
                         Field("Propósito", s.purpose, "Qué quieres que los oyentes crean, sientan o hagan") { v -> upd { it.copy(purpose = v) } }
@@ -182,6 +184,23 @@ fun StudyEditorScreen(nav: NavController, settings: AppSettings, id: Long, initi
         }
     }
     preview?.let { RefPreviewDialog(it, { preview = null }) { r -> nav.openRef(r) } }
+    if (templateDialog) AlertDialog(onDismissRequest = { templateDialog = false }, title = { Text("Plantillas de predicación") },
+        text = {
+            Column {
+                Text("La plantilla solo se aplica si el bosquejo está vacío; no modifica lo que ya escribiste.")
+                listOf(
+                    "Expositivo" to "I. Contexto del pasaje\nII. Explicación del texto\nIII. Implicaciones y aplicación\nIV. Conclusión",
+                    "Temático" to "I. Presentación del tema\nII. Textos en contexto\nIII. Síntesis de la enseñanza\nIV. Aplicación",
+                    "Textual" to "I. Idea central\nII. Primer énfasis del texto\nIII. Segundo énfasis\nIV. Respuesta",
+                    "Devocional" to "I. Lectura\nII. Observación\nIII. Reflexión\nIV. Oración y práctica"
+                ).forEach { (name, body) ->
+                    TextButton(onClick = {
+                        upd { current -> if (current.outline.isBlank()) current.copy(outline = body) else current }
+                        templateDialog = false
+                    }, enabled = s?.outline.isNullOrBlank()) { Text(name) }
+                }
+            }
+        }, confirmButton = { TextButton(onClick = { templateDialog = false }) { Text("Cerrar") } })
     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("¿Eliminar este estudio?") },
         confirmButton = { TextButton(onClick = { scope.launch { c.user.dao.deleteStudy(savedId); confirmDelete = false; nav.popBackStack() } }) { Text("Eliminar") } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } })

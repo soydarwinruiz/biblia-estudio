@@ -76,8 +76,12 @@ fun LocalLibraryScreen(nav: NavController) {
         if (uri != null) scope.launch { busy = true; try { pending = LocalModules.read(ctx, uri); message = "" } catch (e: Exception) { message = e.message ?: "Archivo inválido" } finally { busy = false } }
     }
     val module = modules.firstOrNull { it.id == selected }
-    val found = remember(module, query) {
-        module?.entries?.asSequence()?.filter { e -> query.isBlank() || listOf(e.title, e.strong, e.original, e.transliteration, e.reference, e.text).any { it.contains(query, ignoreCase = true) } }?.take(5000)?.toList().orEmpty()
+    val found by produceState(emptyList<LibraryEntry>(), module, query) {
+        value = emptyList()
+        kotlinx.coroutines.delay(150)
+        value = withContext(Dispatchers.Default) {
+            module?.entries?.asSequence()?.filter { e -> query.isBlank() || listOf(e.title, e.strong, e.original, e.transliteration, e.reference, e.text).any { it.contains(query, ignoreCase = true) } }?.take(5000)?.toList().orEmpty()
+        }
     }
     Scaffold(topBar = { BackTopBar("Biblioteca personal", { nav.popBackStack() }) }) { pad ->
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

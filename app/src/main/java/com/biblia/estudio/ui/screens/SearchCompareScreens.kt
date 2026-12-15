@@ -81,7 +81,7 @@ fun SearchScreen(nav: NavController, settings: AppSettings, initialQuery: String
             try {
                 val parsed = if (!append) c.refParser?.parseQuery(q)?.takeIf { c.content.validRef(it) } else null
                 val page = if (area == 0 || area == 3) c.content.search(q, v, t, bk, limit = 101, exact = ex, offset = previous.size, boolean = op && !ex) else null
-                val found = if (!append && area != 0) buildList {
+                val found: List<OtherHit>? = if (!append && area != 0) buildList<OtherHit> {
                     if (area == 1 || area == 3) addAll(c.content.notesMentioning(q, 100).map { n -> OtherHit("Comentario · " + c.content.label(n.ref), n.text, n.ref, null) })
                     if (area == 2 || area == 3) {
                         addAll(c.user.dao.searchNotes(q).map { n -> OtherHit("Nota · " + c.content.label(PassageRef(n.book, n.chapter, n.verse)), n.text, PassageRef(n.book, n.chapter, n.verse), null) })
